@@ -44,18 +44,19 @@ mod imp {
     use testbed::mmio::{has_movdir64b, movdir64b, sfence};
     use mrv206::{
         BAR4_CELL_STRIDE_DEFAULT, CTRL_BAR4_STRIDE, CTRL_CARD_ACK_GEN, CTRL_CARD_CORES,
-        CTRL_CREDIT_HYST, CTRL_HOST_READY_GEN, CTRL_RX_ZONE_IOVA, CellPoll, MAX_CARD_CORES,
-        MAX_DRAIN, MAX_MC_BYTES, MC_CMD_GET, MC_CMD_SET, MC_NUM_KEYS, MC_STATUS_ENOENT,
-        MC_STATUS_OK, MC_UDP_DATA_SIZE, McCell, OP_DMA, OP_NET, OP_PUSH, OP_PUSH_MAX_MC_BYTES,
-        RX_ZONE_BYTES, SDP_HDR_LEN, SDP_MBUF_BUF_SIZE, SDP_MTU, SDP_UDP_DST_PORT, SYNC_ADDR,
-        TX_POOL_BYTES, TX_POOL_SLOT_BYTES, TX_POOL_SLOTS, bar4_cell_offset, build_mc_set_udp,
-        credit_line_offset, large_rx_offset, mix_val_len_for_key, pack_cell_meta, pack_wire_meta,
-        push_cells_for_mc_len, rx_ring_offset, small_mix_val_len_for_key, unpack_cell_meta,
-        unpack_wire_meta, wire_frag_cnt, wire_total_bytes,
+        CTRL_CARD_TX_CORES, CTRL_CREDIT_HYST, CTRL_HOST_READY_GEN, CTRL_RX_ZONE_IOVA, CellPoll,
+        MAX_CARD_LANES, MAX_DRAIN, MAX_MC_BYTES, MC_CMD_GET, MC_CMD_SET, MC_NUM_KEYS,
+        MC_STATUS_ENOENT, MC_STATUS_OK, MC_UDP_DATA_SIZE, McCell, OP_DMA, OP_NET, OP_PUSH,
+        OP_PUSH_MAX_MC_BYTES, RX_ZONE_BYTES, SDP_HDR_LEN, SDP_MBUF_BUF_SIZE, SDP_MTU,
+        SDP_UDP_DST_PORT, SYNC_ADDR, TX_POOL_BYTES, TX_POOL_SLOT_BYTES, TX_POOL_SLOTS,
+        bar4_cell_offset_k, build_mc_set_udp, credit_line_offset, large_rx_offset,
+        mix_val_len_for_key, pack_cell_meta, pack_wire_meta, push_cells_for_mc_len,
+        rx_ring_offset_k, small_mix_val_len_for_key, unpack_cell_meta, unpack_wire_meta,
+        wire_frag_cnt, wire_total_bytes,
     };
     use testbed::swap_macs;
 
-    const CTRL_CPU: usize = 44;
+    const CTRL_CPU: usize = 56;
     const MRV206_MC_MAX_IOVS: usize = 8;
     const MRV206_MC_MAX_UDP_DGRAMS: usize = 4;
 
@@ -102,6 +103,7 @@ mod imp {
     }
 
     unsafe extern "C" {
+        #[allow(dead_code)]
         fn mrv206_mc_init(maxbytes: usize, hashpower: u32, maint_cpu: i32) -> i32;
         fn mrv206_mc_exec(udp_req: *const u8, udp_req_len: usize, out: *mut McReply) -> i32;
         fn mrv206_mc_release();
@@ -1002,15 +1004,18 @@ mod imp {
             Some(l) => Some(l.map_slot(&args.bar4)?),
             None => None,
         };
-        let mut n_card_cores: usize = args.sdp_queues as usize;
+        let mut n_rx_lanes: usize = args.sdp_queues as usize;
+        let mut n_tx_lanes: usize = args.sdp_queues as usize;
         let rx_zone = if args.mode == Mode::Direct {
             let rz = Memzone::reserve_contiguous(&eal, "m206_rx_zone", RX_ZONE_BYTES, socket, 8 * 1024 * 1024)?;
             unsafe { std::ptr::write_bytes(rz.as_ptr(), 0, RX_ZONE_BYTES) };
             let slot = bar4_slot.as_ref().unwrap();
             let cc = slot.read_u64(CTRL_CARD_CORES) as usize;
-            if cc >= 1 && cc <= MAX_CARD_CORES {
-                n_card_cores = cc;
+            if cc >= 1 && cc <= MAX_CARD_LANES {
+                n_rx_lanes = cc;
             }
+            let tc = slot.read_u64(CTRL_CARD_TX_CORES) as usize;
+            n_tx_lanes = if tc >= 1 && tc <= MAX_CARD_LANES { tc } else { n_rx_lanes };
             let run_gen = ((std::process::id() as u64) << 16) | (rdtsc_after_loads() & 0xffff) | 1;
             slot.write_u64(CTRL_RX_ZONE_IOVA, rz.iova());
             slot.write_u64(CTRL_CREDIT_HYST, args.credit_hyst.max(1));
@@ -1126,7 +1131,7 @@ mod imp {
             let mut stats = HostStats::default();
             let now0 = rdtsc_after_loads();
             stats.reset(now0);
-            let mut pmu_s0 = host_pmu.as_ref().map(|p| p.snapshot());
+            let pmu_s0 = host_pmu.as_ref().map(|p| p.snapshot());
             unsafe { mrv206_mc_get_stats(&mut stats.mc_stats) };
             if let (Some(p), Some(s0)) = (host_pmu.as_ref(), pmu_s0.as_ref()) {
                 let s1 = p.snapshot();
@@ -1134,12 +1139,12 @@ mod imp {
             }
             std::hint::black_box(stats.to_json(tsc_hz, &numa_str, &mc_ver));
             let _ = eth_stats.stats_reset();
-            let host_cores = args.host_cores.max(1).min(n_card_cores.max(1));
+            let host_cores = args.host_cores.max(1).min(n_rx_lanes.min(n_tx_lanes).max(1));
             let bar4_base_usize = bar4_slot.as_ref().map_or(0usize, |s| s.as_ptr() as usize);
             let rx_zone_usize = rx_zone_ptr as usize;
             let tx_pool_usize = tx_pool_ptr as usize;
             println!(
-                "MRV206_HOST READY mode={:?} mc_version={} cpu={} host_cores={} mc_profile={:?} num_keys={} mc_mem_mb={} n_card_cores={} sdp_queues={} sdp_rx_desc={} sdp_pool_sz={} numa={} pmu={}",
+                "MRV206_HOST READY mode={:?} mc_version={} cpu={} host_cores={} mc_profile={:?} num_keys={} mc_mem_mb={} n_rx_lanes={} n_tx_lanes={} sdp_queues={} sdp_rx_desc={} sdp_pool_sz={} numa={} pmu={}",
                 args.mode,
                 mc_ver,
                 cpu,
@@ -1147,7 +1152,8 @@ mod imp {
                 args.mc_profile,
                 args.num_keys,
                 args.mc_mem_mb,
-                n_card_cores,
+                n_rx_lanes,
+                n_tx_lanes,
                 n_sdp_q,
                 rx_desc,
                 rx_pool_sz,
@@ -1165,6 +1171,8 @@ mod imp {
                               worker_cpu: usize,
                               c_start: usize,
                               c_end: usize,
+                              tx_start: usize,
+                              tx_end: usize,
                               mut my_qps: Vec<_>|
              -> HostStats {
                 if worker_idx > 0 {
@@ -1174,6 +1182,13 @@ mod imp {
                         libc::CPU_SET(worker_cpu, &mut set);
                         libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set);
                     }
+                    // Spin briefly so schedutil ramps worker CPU cleanly to turbo before first run.
+                    let t_warm = Instant::now();
+                    let mut s_warm = worker_cpu as u64;
+                    while t_warm.elapsed() < Duration::from_millis(1200) {
+                        s_warm = app_work_step(s_warm);
+                    }
+                    std::hint::black_box(s_warm);
                 }
                 let mc_tid = worker_idx as i32;
                 let rx_zone_ptr = rx_zone_usize as *mut u8;
@@ -1187,17 +1202,18 @@ mod imp {
 
                 let mut handled_gen: u64 = 0;
                 let mut work_state = 0xdead_beef_cafe_babeu64;
-                let mut tx_slot_per_core = [0usize; MAX_CARD_CORES];
-                let tx_slots_per_core = (args.tx_pool_slots / n_card_cores.max(1)).clamp(256, TX_POOL_SLOTS / MAX_CARD_CORES);
+                let mut tx_slot_per_core = [0usize; MAX_CARD_LANES];
+                let tx_slots_per_core = (args.tx_pool_slots / n_tx_lanes.max(1)).clamp(128, TX_POOL_SLOTS / MAX_CARD_LANES);
                 let mut rx_burst = Burst::<MAX_DRAIN>::new();
                 let mut tx_burst = Burst::<MAX_DRAIN>::new();
 
-                let mut rx_seq = [1u64; MAX_CARD_CORES];
-                let mut bar_pos = [1u64; MAX_CARD_CORES];
-                let mut bar_consumed = [0u64; MAX_CARD_CORES];
+                let mut rx_seq = [1u64; MAX_CARD_LANES];
+                let mut bar_pos = [1u64; MAX_CARD_LANES];
+                let mut bar_consumed = [0u64; MAX_CARD_LANES];
                 let mut rr_core: usize = c_start;
+                let mut tx_rr: usize = tx_start;
                 let card_credit_cap = if args.credit_lines > 0 {
-                    (args.credit_lines / (n_card_cores as u64)).max(4)
+                    (args.credit_lines / (n_tx_lanes as u64)).max(4)
                 } else {
                     0
                 };
@@ -1298,11 +1314,11 @@ mod imp {
                     Mode::Sdp => {
                         let mut got_any = false;
                         for qp in my_qps.iter_mut() {
+                            let t_busy0 = rdtsc();
                             let n = dpdk::QueuePair::rx(qp, &mut rx_burst);
                             if n == 0 {
                                 continue;
                             }
-                            let t_busy0 = rdtsc();
                             got_any = true;
                             rx_burst.drain_into(|pkt| {
                                 let flen = pkt.data().len();
@@ -1448,7 +1464,7 @@ mod imp {
                             for _ in c_start..c_end {
                                 let c = off_c;
                                 let rseq = rx_seq[c];
-                                let rx_ptr = unsafe { rx_zone_ptr.add(rx_ring_offset(c, rseq)) };
+                                let rx_ptr = unsafe { rx_zone_ptr.add(rx_ring_offset_k(c, rseq, n_rx_lanes)) };
                                 let cell = match unsafe { McCell::poll_seq(rx_ptr, rseq) } {
                                     CellPoll::Empty => {
                                         off_c += 1;
@@ -1494,18 +1510,20 @@ mod imp {
                                 let (_rseq_got, mc_len_u16, aux, tid, op) = unpack_cell_meta(cell.w[0]);
                                 let mc_len = mc_len_u16 as usize;
 
+                                let tx_c = if n_rx_lanes == n_tx_lanes { c } else { tx_rr };
+
                                 // Optional credit gate
                                 if card_credit_cap > 0 {
                                     let need_lines = if mc_len <= OP_PUSH_MAX_MC_BYTES { 4u64 } else { 1u64 };
-                                    let written = bar_pos[c] - 1;
-                                    if written.saturating_sub(bar_consumed[c]) + need_lines > card_credit_cap {
-                                        let cptr = unsafe { rx_zone_ptr.add(credit_line_offset(c)) };
+                                    let written = bar_pos[tx_c] - 1;
+                                    if written.saturating_sub(bar_consumed[tx_c]) + need_lines > card_credit_cap {
+                                        let cptr = unsafe { rx_zone_ptr.add(credit_line_offset(tx_c)) };
                                         if let Some(v) = unsafe { McCell::poll_credit(cptr) } {
-                                            if v > bar_consumed[c] {
-                                                bar_consumed[c] = v;
+                                            if v > bar_consumed[tx_c] {
+                                                bar_consumed[tx_c] = v;
                                             }
                                         }
-                                        if written.saturating_sub(bar_consumed[c]) + need_lines > card_credit_cap {
+                                        if written.saturating_sub(bar_consumed[tx_c]) + need_lines > card_credit_cap {
                                             blocked_credit = true;
                                             off_c += 1;
                                             if off_c == c_end {
@@ -1572,6 +1590,9 @@ mod imp {
                                 got += 1;
                                 found_any = true;
                                 rr_core = if c + 1 == c_end { c_start } else { c + 1 };
+                                if n_rx_lanes != n_tx_lanes {
+                                    tx_rr = if tx_rr + 1 == tx_end { tx_start } else { tx_rr + 1 };
+                                }
                                 stats.rx_rpcs += 1;
 
                                 // Execute 100% unmodified upstream Memcached Binary UDP handler!
@@ -1602,40 +1623,40 @@ mod imp {
                                     let cells = if batch_mmio {
                                         let n = pack_mc_reply_into_cells(
                                             &mc_reply,
-                                            bar_pos[c],
+                                            bar_pos[tx_c],
                                             tid,
                                             &mut pending_bar4_cells[n_bar4_pending..],
                                         );
                                         unsafe { mrv206_mc_release_tid(mc_tid) };
                                         for k in 0..n {
-                                            pending_bar4_pos[n_bar4_pending + k] = bar_pos[c] + k as u64;
-                                            pending_bar4_core[n_bar4_pending + k] = c;
+                                            pending_bar4_pos[n_bar4_pending + k] = bar_pos[tx_c] + k as u64;
+                                            pending_bar4_core[n_bar4_pending + k] = tx_c;
                                         }
                                         n_bar4_pending += n;
                                         n
                                     } else {
-                                        let n = pack_mc_reply_into_cells(&mc_reply, bar_pos[c], tid, &mut out_cells);
+                                        let n = pack_mc_reply_into_cells(&mc_reply, bar_pos[tx_c], tid, &mut out_cells);
                                         unsafe { mrv206_mc_release_tid(mc_tid) };
                                         for k in 0..n {
-                                            let my_pos = bar_pos[c] + k as u64;
+                                            let my_pos = bar_pos[tx_c] + k as u64;
                                             unsafe {
                                                 movdir64b(
-                                                    bar_base.add(bar4_cell_offset(c, my_pos, args.bar4_stride)),
+                                                    bar_base.add(bar4_cell_offset_k(tx_c, my_pos, args.bar4_stride, n_tx_lanes)),
                                                     &out_cells[k],
                                                 );
                                             }
                                         }
                                         n
                                     };
-                                    bar_pos[c] += cells as u64;
+                                    bar_pos[tx_c] += cells as u64;
                                     stats.bar4_lines_written += cells as u64;
                                     stats.tx_rpcs += 1;
                                     stats.small_out += 1;
                                 } else {
                                     // Large reply (> 192 B): write standard Memcached UDP datagram(s) to
                                     // LLC-hot tx_pool slot and queue DPI OP_DMA
-                                    let pslot = c * tx_slots_per_core + (tx_slot_per_core[c] % tx_slots_per_core);
-                                    tx_slot_per_core[c] = tx_slot_per_core[c].wrapping_add(1);
+                                    let pslot = tx_c * tx_slots_per_core + (tx_slot_per_core[tx_c] % tx_slots_per_core);
+                                    tx_slot_per_core[tx_c] = tx_slot_per_core[tx_c].wrapping_add(1);
                                     let resp_total = wire_total_bytes(resp_mc_len);
                                     let dst_ptr = unsafe { tx_pool_ptr.add(pslot * TX_POOL_SLOT_BYTES) };
                                     let dst_slice = unsafe { std::slice::from_raw_parts_mut(dst_ptr, resp_total) };
@@ -1654,8 +1675,8 @@ mod imp {
                                     let out_w0 = pack_wire_meta(rpc_seq, resp_mc_len as u16, 0, rfrag, OP_NET);
                                     dst_slice[0..8].copy_from_slice(&out_w0.to_le_bytes());
                                     dst_slice[resp_total - 8..resp_total].copy_from_slice(&out_w0.to_le_bytes());
-                                    let my_pos = bar_pos[c];
-                                    bar_pos[c] += 1;
+                                    let my_pos = bar_pos[tx_c];
+                                    bar_pos[tx_c] += 1;
                                     let mut desc = McCell::default();
                                     desc.w[0] = pack_cell_meta(my_pos, resp_mc_len as u16, rfrag, tid, OP_DMA);
                                     desc.w[1] = rpc_seq;
@@ -1664,7 +1685,7 @@ mod imp {
                                     desc.seal();
                                     pending_bar4_cells[n_bar4_pending] = desc;
                                     pending_bar4_pos[n_bar4_pending] = my_pos;
-                                    pending_bar4_core[n_bar4_pending] = c;
+                                    pending_bar4_core[n_bar4_pending] = tx_c;
                                     n_bar4_pending += 1;
                                     need_sfence = true;
                                     stats.bar4_lines_written += 1;
@@ -1686,7 +1707,7 @@ mod imp {
                                 let c = pending_bar4_core[i];
                                 unsafe {
                                     movdir64b(
-                                        bar_base.add(bar4_cell_offset(c, pending_bar4_pos[i], args.bar4_stride)),
+                                        bar_base.add(bar4_cell_offset_k(c, pending_bar4_pos[i], args.bar4_stride, n_tx_lanes)),
                                         &pending_bar4_cells[i],
                                     );
                                 }
@@ -1712,7 +1733,8 @@ mod imp {
                 stats
             };
 
-            let lanes_per_worker = (n_card_cores / host_cores).max(1);
+            let rx_per_worker = (n_rx_lanes / host_cores).max(1);
+            let tx_per_worker = (n_tx_lanes / host_cores).max(1);
             let mut qps_iter = qps_per_worker.into_iter();
             let qps0 = qps_iter.next().unwrap();
             let mut stats = std::thread::scope(|wscope| {
@@ -1720,14 +1742,24 @@ mod imp {
                 for (h, qps_h) in qps_iter.enumerate() {
                     let worker_idx = h + 1;
                     let worker_cpu = (cpu as usize) + worker_idx;
-                    let c_start = worker_idx * lanes_per_worker;
-                    let c_end = ((worker_idx + 1) * lanes_per_worker).min(n_card_cores);
+                    let c_start = worker_idx * rx_per_worker;
+                    let c_end = ((worker_idx + 1) * rx_per_worker).min(n_rx_lanes);
+                    let tx_start = worker_idx * tx_per_worker;
+                    let tx_end = ((worker_idx + 1) * tx_per_worker).min(n_tx_lanes);
                     let rw = &run_worker;
                     handles.push(wscope.spawn(move || {
-                        rw(worker_idx, worker_cpu, c_start, c_end, qps_h)
+                        rw(worker_idx, worker_cpu, c_start, c_end, tx_start, tx_end, qps_h)
                     }));
                 }
-                let st = run_worker(0, cpu as usize, 0, lanes_per_worker.min(n_card_cores), qps0);
+                let st = run_worker(
+                    0,
+                    cpu as usize,
+                    0,
+                    rx_per_worker.min(n_rx_lanes),
+                    0,
+                    tx_per_worker.min(n_tx_lanes),
+                    qps0,
+                );
                 for h in handles {
                     let _ = h.join();
                 }

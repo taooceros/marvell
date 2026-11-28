@@ -1,0 +1,26 @@
+{
+  "ts_utc": "2026-11-28T20:12:23Z",
+  "audit_window_s": 21.63,
+  "host_uncore_p1d1_khz": "2200000",
+  "host_cpu40_gov": "performance",
+  "host_cpu40_khz": "3900000",
+  "restore_stdout": "inline_reflector: nothing to restore (BAR4 slot 15 and outbound regions 248-255 hold their defaults)\nMODS=clean\nETH0= Speed: 100000Mb/s, Link detected: yes,\nTMUX=refl: 1 windows (created Sat Nov 28 12:07:32 2026)",
+  "host_before": {
+    "edac": "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+    "dmesg_err_hits": 0
+  },
+  "host_after": {
+    "edac": "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+    "dmesg_err_hits": 0
+  },
+  "host_zero_delta": true,
+  "card_before": {
+    "edac": "0,0",
+    "dmesg_err_hits": 55
+  },
+  "card_after": {
+    "edac": "0,0",
+    "dmesg_err_hits": 55
+  },
+  "card_zero_delta": true
+}

@@ -1,0 +1,140 @@
+kv direct_wb     H=1 K=4 get64   W=  1 r=0 |   0.20 Mrps p50= 4.86 p99= 5.00 hrtt= 0.98us | h_busy=145.6ns minGHz=3.89 | stall=181.9ns exlmn=13.55 OK
+kv direct_wb     H=1 K=4 get256  W=  1 r=0 |   0.19 Mrps p50= 5.09 p99= 5.28 hrtt= 1.15us | h_busy=182.3ns minGHz=3.89 | stall=252.4ns exlmn=21.46 OK
+kv direct_wb     H=1 K=4 put4096 W=  1 r=0 |   0.11 Mrps p50= 8.60 p99= 9.12 hrtt= 2.38us | h_busy=456.5ns minGHz=3.89 | stall=713.0ns exlmn=124.58 OK
+kv direct_wb     H=1 K=4 get64   W=512 r=0 |  19.30 Mrps p50=25.65 p99=31.85 hrtt= 8.63us | h_busy= 47.6ns minGHz=3.89 | stall=109.8ns exlmn=11.47 OK
+kv direct_wb     H=1 K=4 get256  W=512 r=0 |  14.35 Mrps p50=34.75 p99=42.85 hrtt=11.96us | h_busy= 67.0ns minGHz=3.88 | stall=130.6ns exlmn=19.15 OK
+kv direct_wb     H=1 K=4 put64   W=512 r=0 |  19.35 Mrps p50=25.65 p99=31.75 hrtt= 8.62us | h_busy= 47.5ns minGHz=3.88 | stall=109.2ns exlmn=11.56 OK
+kv direct_wb     H=1 K=4 put4096 W= 64 r=0 |   2.79 Mrps p50=22.75 p99=27.25 hrtt=10.61us | h_busy=357.4ns minGHz=3.89 | stall=827.5ns exlmn=121.31 OK
+RETRY(0) kv direct_wb H=1 mix: client rc=2:
+kv direct_wb     H=1 K=4 mix     W=512 r=0 |   6.70 Mrps p50=75.25 p99=97.05 hrtt=64.65us | h_busy=149.1ns minGHz=3.89 | stall=245.3ns exlmn=43.47 OK
+RETRY(0) kv direct_wb H=4 get64: client rc=2:
+kv direct_wb     H=4 K=4 get64   W=512 r=0 |  19.41 Mrps p50=25.55 p99=31.65 hrtt= 8.38us | h_busy= 94.5ns minGHz=3.88 | stall=108.7ns exlmn=11.55 OK
+RETRY(0) kv direct_wb H=4 get256: client rc=2:
+kv direct_wb     H=4 K=4 get256  W=512 r=0 |  14.39 Mrps p50=34.75 p99=42.65 hrtt=11.46us | h_busy=107.8ns minGHz=3.88 | stall=130.6ns exlmn=18.78 OK
+kv direct_wb     H=4 K=4 mix     W=512 r=0 |   7.72 Mrps p50=63.55 p99=97.45 hrtt=28.25us | h_busy=213.0ns minGHz=3.88 | stall=206.5ns exlmn=36.24 OK
+kv direct_nc_u1q H=1 K=4 get64   W=  1 r=0 |   0.20 Mrps p50= 4.92 p99= 5.08 hrtt= 1.04us | h_busy=172.9ns minGHz=3.89 | stall=195.8ns exlmn=12.58 OK
+kv direct_nc_u1q H=1 K=4 get256  W=  1 r=0 |   0.19 Mrps p50= 5.11 p99= 5.33 hrtt= 1.15us | h_busy=190.9ns minGHz=3.89 | stall=254.8ns exlmn=17.35 OK
+kv direct_nc_u1q H=1 K=4 put4096 W=  1 r=0 |   0.11 Mrps p50= 8.72 p99= 9.22 hrtt= 2.46us | h_busy=470.5ns minGHz=3.89 | stall=1194.4ns exlmn=125.58 OK
+kv direct_nc_u1q H=1 K=4 get64   W=512 r=0 |  15.50 Mrps p50=32.55 p99=39.45 hrtt=12.05us | h_busy= 55.1ns minGHz=3.88 | stall=160.2ns exlmn=11.80 OK
+RETRY(0) kv direct_nc_u1q H=1 get256: client rc=2:
+RETRY(1) kv direct_nc_u1q H=1 get256: client rc=2:
+kv direct_nc_u1q H=1 K=4 get256  W=512 r=0 |  11.60 Mrps p50=42.85 p99=51.25 hrtt=16.55us | h_busy= 70.3ns minGHz=3.90 | stall=200.6ns exlmn=18.91 OK
+kv direct_nc_u1q H=1 K=4 put64   W=512 r=0 |  15.34 Mrps p50=33.05 p99=39.75 hrtt=12.31us | h_busy= 55.7ns minGHz=3.89 | stall=162.6ns exlmn=12.18 OK
+kv direct_nc_u1q H=1 K=4 put4096 W= 64 r=0 |   2.79 Mrps p50=22.75 p99=27.35 hrtt=11.19us | h_busy=357.9ns minGHz=3.90 | stall=870.7ns exlmn=120.63 OK
+RETRY(0) kv direct_nc_u1q H=1 mix: client rc=2:
+RETRY(1) kv direct_nc_u1q H=1 mix: client rc=2:
+kv direct_nc_u1q H=1 K=4 mix     W=512 r=0 |   6.77 Mrps p50=73.25 p99=105.95 hrtt=52.25us | h_busy=147.5ns minGHz=3.89 | stall=269.6ns exlmn=38.59 OK
+kv direct_nc_u1q H=4 K=4 get64   W=512 r=0 |  15.32 Mrps p50=33.05 p99=39.65 hrtt=11.64us | h_busy=103.3ns minGHz=3.84 | stall=163.3ns exlmn=12.32 OK
+kv direct_nc_u1q H=4 K=4 get256  W=512 r=0 |  11.56 Mrps p50=43.05 p99=51.45 hrtt=16.27us | h_busy= 97.9ns minGHz=3.88 | stall=201.6ns exlmn=19.04 OK
+kv direct_nc_u1q H=4 K=4 mix     W=512 r=0 |   6.99 Mrps p50=70.65 p99=105.65 hrtt=25.35us | h_busy=212.3ns minGHz=3.88 | stall=259.2ns exlmn=35.49 OK
+kv sdp_fair      H=1 K=4 get64   W=  1 r=0 |   0.10 Mrps p50= 9.54 p99=10.21 hrtt= 5.05us | h_busy=227.4ns minGHz=3.87 | stall=36339.7ns exlmn=39.20 OK
+kv sdp_fair      H=1 K=4 get256  W=  1 r=0 |   0.10 Mrps p50= 9.68 p99=10.38 hrtt= 5.11us | h_busy=243.9ns minGHz=3.88 | stall=36949.1ns exlmn=42.63 OK
+kv sdp_fair      H=1 K=4 put4096 W=  1 r=0 |   0.07 Mrps p50=13.40 p99=14.39 hrtt= 6.54us | h_busy=438.8ns minGHz=3.88 | stall=50845.5ns exlmn=129.95 OK
+kv sdp_fair      H=1 K=4 get64   W=512 r=0 |  12.73 Mrps p50=39.85 p99=48.65 hrtt=21.05us | h_busy= 50.4ns minGHz=3.88 | stall=171.0ns exlmn=20.31 OK
+kv sdp_fair      H=1 K=4 get256  W=512 r=0 |  11.09 Mrps p50=45.15 p99=55.85 hrtt=26.05us | h_busy= 88.9ns minGHz=3.87 | stall=180.0ns exlmn=31.39 OK
+RETRY(0) kv sdp_fair H=1 put64: client rc=2:
+kv sdp_fair      H=1 K=4 put64   W=512 r=0 |  12.72 Mrps p50=39.95 p99=48.65 hrtt=20.95us | h_busy= 46.5ns minGHz=3.90 | stall=171.4ns exlmn=20.34 OK
+kv sdp_fair      H=1 K=4 put4096 W= 64 r=0 |   2.16 Mrps p50=29.05 p99=42.35 hrtt=14.01us | h_busy=438.5ns minGHz=3.90 | stall=1324.9ns exlmn=183.20 OK
+RETRY(0) kv sdp_fair H=1 mix: client rc=2:
+kv sdp_fair      H=1 K=4 mix     W=512 r=0 |   5.10 Mrps p50=99.25 p99=118.45 hrtt=80.35us | h_busy=195.4ns minGHz=3.90 | stall=397.1ns exlmn=61.62 OK
+kv sdp_fair      H=4 K=4 get64   W=512 r=0 |  12.71 Mrps p50=39.85 p99=48.55 hrtt=19.77us | h_busy= 61.3ns minGHz=3.88 | stall=171.9ns exlmn=20.40 OK
+kv sdp_fair      H=4 K=4 get256  W=512 r=0 |  11.33 Mrps p50=44.15 p99=53.85 hrtt=22.65us | h_busy=103.3ns minGHz=3.88 | stall=174.0ns exlmn=30.30 OK
+kv sdp_fair      H=4 K=4 mix     W=512 r=0 |   6.29 Mrps p50=80.05 p99=99.25 hrtt=41.55us | h_busy=250.9ns minGHz=3.86 | stall=274.6ns exlmn=53.60 OK
+mc direct_wb     H=1 K=4 get8    W=  1 r=0 |   0.19 Mrps p50= 5.08 p99= 5.33 hrtt= 1.27us | h_busy=445.9ns minGHz=3.88 | stall=223.3ns exlmn=11.52 OK
+mc direct_wb     H=1 K=4 get8    W=512 r=0 |   3.86 Mrps p50=132.05 p99=164.95 hrtt=125.35us | h_busy=258.9ns minGHz=3.89 | stall=156.4ns exlmn=11.70 OK
+mc direct_wb     H=1 K=4 etc_mix W=512 r=0 |   3.44 Mrps p50=146.75 p99=171.35 hrtt=140.35us | h_busy=290.4ns minGHz=3.89 | stall=325.6ns exlmn=47.32 OK
+mc direct_wb     H=4 K=4 get8    W=512 r=0 |  14.82 Mrps p50=33.95 p99=38.35 hrtt=21.95us | h_busy=269.5ns minGHz=3.89 | stall=111.3ns exlmn=10.98 OK
+RETRY(0) mc direct_wb H=4 etc_mix: client rc=2:
+RETRY(1) mc direct_wb H=4 etc_mix: client rc=2:
+RETRY(2) mc direct_wb H=4 etc_mix: client rc=2:
+mc direct_nc_u1q H=1 K=4 get8    W=  1 r=0 |   0.19 Mrps p50= 5.13 p99= 5.38 hrtt= 1.32us | h_busy=440.6ns minGHz=3.89 | stall=399.2ns exlmn=10.25 OK
+mc direct_nc_u1q H=1 K=4 get8    W=512 r=0 |   3.88 Mrps p50=131.65 p99=168.75 hrtt=124.75us | h_busy=257.7ns minGHz=3.89 | stall=232.9ns exlmn=10.02 OK
+RETRY(0) mc direct_nc_u1q H=1 etc_mix: client rc=2:
+mc direct_nc_u1q H=1 K=4 etc_mix W=512 r=0 |   3.44 Mrps p50=146.55 p99=173.35 hrtt=139.25us | h_busy=290.4ns minGHz=3.89 | stall=398.2ns exlmn=44.33 OK
+mc direct_nc_u1q H=4 K=4 get8    W=512 r=0 |  13.47 Mrps p50=37.15 p99=45.05 hrtt=21.95us | h_busy=274.0ns minGHz=3.89 | stall=172.0ns exlmn=10.05 OK
+mc direct_nc_u1q H=4 K=4 etc_mix W=512 r=0 |   6.41 Mrps p50=76.95 p99=111.65 hrtt=44.25us | h_busy=369.2ns minGHz=3.89 | stall=262.2ns exlmn=35.76 OK
+mc sdp_fair      H=1 K=4 get8    W=  1 r=0 |   0.10 Mrps p50= 9.76 p99=10.54 hrtt= 5.30us | h_busy=472.7ns minGHz=3.89 | stall=37184.3ns exlmn=36.64 OK
+mc sdp_fair      H=1 K=4 get8    W=512 r=0 |   3.81 Mrps p50=133.55 p99=162.55 hrtt=121.45us | h_busy=261.7ns minGHz=3.90 | stall=852.8ns exlmn=19.62 OK
+mc sdp_fair      H=1 K=4 etc_mix W=512 r=0 |   3.33 Mrps p50=151.05 p99=177.05 hrtt=134.15us | h_busy=299.6ns minGHz=3.90 | stall=790.2ns exlmn=60.71 OK
+mc sdp_fair      H=4 K=4 get8    W=512 r=0 |  12.76 Mrps p50=39.35 p99=48.65 hrtt=22.65us | h_busy=287.7ns minGHz=3.88 | stall=169.4ns exlmn=18.60 OK
+RETRY(0) mc sdp_fair H=4 etc_mix: client rc=2:
+RETRY(1) mc sdp_fair H=4 etc_mix: client rc=2:
+mc sdp_fair      H=4 K=4 etc_mix W=512 r=0 |   6.31 Mrps p50=78.75 p99=98.15 hrtt=41.65us | h_busy=401.2ns minGHz=3.90 | stall=274.3ns exlmn=51.99 OK
+kv direct_nc_u1q H=1 K=4 get64   W=  1 r=1 |   0.20 Mrps p50= 4.92 p99= 5.07 hrtt= 1.04us | h_busy=153.8ns minGHz=3.90 | stall=193.2ns exlmn=12.47 OK
+kv direct_nc_u1q H=1 K=4 get256  W=  1 r=1 |   0.19 Mrps p50= 5.12 p99= 5.33 hrtt= 1.16us | h_busy=181.9ns minGHz=3.90 | stall=252.1ns exlmn=17.78 OK
+kv direct_nc_u1q H=1 K=4 put4096 W=  1 r=1 |   0.11 Mrps p50= 8.70 p99= 9.22 hrtt= 2.44us | h_busy=447.1ns minGHz=3.90 | stall=1190.4ns exlmn=125.85 OK
+RETRY(0) kv direct_nc_u1q H=1 get64: client rc=2:
+kv direct_nc_u1q H=1 K=4 get64   W=512 r=1 |  15.29 Mrps p50=33.05 p99=39.75 hrtt=12.21us | h_busy= 55.9ns minGHz=3.90 | stall=163.5ns exlmn=12.21 OK
+kv direct_nc_u1q H=1 K=4 get256  W=512 r=1 |  11.58 Mrps p50=42.85 p99=51.35 hrtt=16.62us | h_busy= 70.5ns minGHz=3.90 | stall=201.4ns exlmn=19.03 OK
+kv direct_nc_u1q H=1 K=4 put64   W=512 r=1 |  15.29 Mrps p50=33.15 p99=39.75 hrtt=12.22us | h_busy= 56.1ns minGHz=3.90 | stall=163.5ns exlmn=12.23 OK
+kv direct_nc_u1q H=1 K=4 put4096 W= 64 r=1 |   2.79 Mrps p50=22.65 p99=27.95 hrtt= 9.68us | h_busy=356.9ns minGHz=3.90 | stall=866.9ns exlmn=119.97 OK
+RETRY(0) kv direct_nc_u1q H=1 mix: client rc=2:
+RETRY(1) kv direct_nc_u1q H=1 mix: client rc=2:
+kv direct_nc_u1q H=1 K=4 mix     W=512 r=1 |   6.77 Mrps p50=73.15 p99=106.05 hrtt=52.05us | h_busy=147.4ns minGHz=3.90 | stall=269.3ns exlmn=38.65 OK
+RETRY(0) kv direct_nc_u1q H=4 get64: client rc=2:
+kv direct_nc_u1q H=4 K=4 get64   W=512 r=1 |  15.28 Mrps p50=33.05 p99=39.65 hrtt=11.73us | h_busy=104.2ns minGHz=3.88 | stall=163.8ns exlmn=12.56 OK
+RETRY(0) kv direct_nc_u1q H=4 get256: client rc=2:
+RETRY(1) kv direct_nc_u1q H=4 get256: client rc=2:
+RETRY(2) kv direct_nc_u1q H=4 get256: client rc=2:
+kv direct_nc_u1q H=4 K=4 mix     W=512 r=1 |   6.97 Mrps p50=70.75 p99=105.95 hrtt=26.55us | h_busy=211.0ns minGHz=3.89 | stall=259.8ns exlmn=35.74 OK
+kv sdp_fair      H=1 K=4 get64   W=  1 r=1 |   0.10 Mrps p50= 9.54 p99=10.19 hrtt= 5.07us | h_busy=221.9ns minGHz=3.89 | stall=36265.9ns exlmn=39.34 OK
+kv sdp_fair      H=1 K=4 get256  W=  1 r=1 |   0.10 Mrps p50= 9.69 p99=10.38 hrtt= 5.12us | h_busy=247.0ns minGHz=3.89 | stall=37027.1ns exlmn=43.48 OK
+kv sdp_fair      H=1 K=4 put4096 W=  1 r=1 |   0.07 Mrps p50=13.40 p99=14.43 hrtt= 6.54us | h_busy=437.5ns minGHz=3.89 | stall=50831.3ns exlmn=128.66 OK
+kv sdp_fair      H=1 K=4 get64   W=512 r=1 |  12.72 Mrps p50=39.95 p99=48.65 hrtt=21.05us | h_busy= 50.1ns minGHz=3.89 | stall=171.5ns exlmn=20.37 OK
+kv sdp_fair      H=1 K=4 get256  W=512 r=1 |  11.12 Mrps p50=45.05 p99=55.35 hrtt=26.05us | h_busy= 88.7ns minGHz=3.89 | stall=179.2ns exlmn=31.41 OK
+kv sdp_fair      H=1 K=4 put64   W=512 r=1 |  12.72 Mrps p50=39.95 p99=48.65 hrtt=20.85us | h_busy= 46.6ns minGHz=3.89 | stall=171.6ns exlmn=20.34 OK
+kv sdp_fair      H=1 K=4 put4096 W= 64 r=1 |   2.16 Mrps p50=29.05 p99=42.45 hrtt=13.96us | h_busy=437.1ns minGHz=3.89 | stall=1324.8ns exlmn=183.80 OK
+RETRY(0) kv sdp_fair H=1 mix: client rc=2:
+RETRY(1) kv sdp_fair H=1 mix: client rc=2:
+kv sdp_fair      H=1 K=4 mix     W=512 r=1 |   5.11 Mrps p50=99.05 p99=119.55 hrtt=80.15us | h_busy=195.1ns minGHz=3.89 | stall=395.7ns exlmn=60.80 OK
+kv sdp_fair      H=4 K=4 get64   W=512 r=1 |  12.70 Mrps p50=39.85 p99=48.65 hrtt=20.05us | h_busy= 61.0ns minGHz=3.89 | stall=172.1ns exlmn=20.27 OK
+RETRY(0) kv sdp_fair H=4 get256: client rc=2:
+kv sdp_fair      H=4 K=4 get256  W=512 r=1 |  11.33 Mrps p50=44.15 p99=53.85 hrtt=22.25us | h_busy=102.1ns minGHz=3.90 | stall=174.2ns exlmn=30.28 OK
+kv sdp_fair      H=4 K=4 mix     W=512 r=1 |   6.29 Mrps p50=80.05 p99=99.05 hrtt=41.45us | h_busy=248.7ns minGHz=3.89 | stall=274.7ns exlmn=53.60 OK
+kv direct_wb     H=1 K=4 get64   W=  1 r=1 |   0.20 Mrps p50= 4.86 p99= 5.00 hrtt= 0.98us | h_busy=147.8ns minGHz=3.90 | stall=175.0ns exlmn=13.95 OK
+kv direct_wb     H=1 K=4 get256  W=  1 r=1 |   0.19 Mrps p50= 5.09 p99= 5.28 hrtt= 1.14us | h_busy=179.7ns minGHz=3.89 | stall=254.3ns exlmn=21.09 OK
+kv direct_wb     H=1 K=4 put4096 W=  1 r=1 |   0.11 Mrps p50= 8.60 p99= 9.15 hrtt= 2.38us | h_busy=455.3ns minGHz=3.90 | stall=706.3ns exlmn=126.13 OK
+RETRY(0) kv direct_wb H=1 get64: client rc=2:
+RETRY(1) kv direct_wb H=1 get64: client rc=2:
+kv direct_wb     H=1 K=4 get64   W=512 r=1 |  19.36 Mrps p50=25.55 p99=31.75 hrtt= 8.54us | h_busy= 47.4ns minGHz=3.88 | stall=109.1ns exlmn=11.63 OK
+RETRY(0) kv direct_wb H=1 get256: client rc=2:
+kv direct_wb     H=1 K=4 get256  W=512 r=1 |  14.30 Mrps p50=34.95 p99=42.95 hrtt=12.01us | h_busy= 67.0ns minGHz=3.89 | stall=131.3ns exlmn=19.24 OK
+RETRY(0) kv direct_wb H=1 put64: client rc=2:
+kv direct_wb     H=1 K=4 put64   W=512 r=1 |  19.39 Mrps p50=25.55 p99=31.75 hrtt= 8.53us | h_busy= 47.5ns minGHz=3.89 | stall=108.7ns exlmn=11.67 OK
+kv direct_wb     H=1 K=4 put4096 W= 64 r=1 |   2.79 Mrps p50=22.75 p99=27.05 hrtt=10.90us | h_busy=357.9ns minGHz=3.89 | stall=827.9ns exlmn=120.54 OK
+kv direct_wb     H=1 K=4 mix     W=512 r=1 |   6.77 Mrps p50=74.25 p99=97.35 hrtt=63.35us | h_busy=147.6ns minGHz=3.88 | stall=242.5ns exlmn=43.12 OK
+kv direct_wb     H=4 K=4 get64   W=512 r=1 |  19.42 Mrps p50=25.45 p99=31.65 hrtt= 8.31us | h_busy= 94.2ns minGHz=3.89 | stall=108.4ns exlmn=11.58 OK
+RETRY(0) kv direct_wb H=4 get256: client rc=2:
+RETRY(1) kv direct_wb H=4 get256: client rc=2:
+RETRY(2) kv direct_wb H=4 get256: client rc=2:
+RETRY(0) kv direct_wb H=4 mix: client rc=2:
+RETRY(1) kv direct_wb H=4 mix: client rc=2:
+RETRY(2) kv direct_wb H=4 mix: client rc=2:
+mc direct_nc_u1q H=1 K=4 get8    W=  1 r=1 |   0.19 Mrps p50= 5.13 p99= 5.38 hrtt= 1.32us | h_busy=441.4ns minGHz=3.90 | stall=392.8ns exlmn=11.36 OK
+RETRY(0) mc direct_nc_u1q H=1 get8: client rc=2:
+mc direct_nc_u1q H=1 K=4 get8    W=512 r=1 |   3.60 Mrps p50=146.15 p99=171.15 hrtt=139.25us | h_busy=277.8ns minGHz=3.87 | stall=237.3ns exlmn=10.00 OK
+mc direct_nc_u1q H=1 K=4 etc_mix W=512 r=1 |   3.42 Mrps p50=147.15 p99=179.35 hrtt=139.75us | h_busy=292.1ns minGHz=3.85 | stall=397.5ns exlmn=44.39 OK
+mc direct_nc_u1q H=4 K=4 get8    W=512 r=1 |  13.24 Mrps p50=37.55 p99=45.75 hrtt=22.75us | h_busy=279.7ns minGHz=3.79 | stall=175.8ns exlmn=10.04 RETRY(0) ['host_min_ghz=3.79']
+mc direct_nc_u1q H=4 K=4 get8    W=512 r=1 |  13.37 Mrps p50=37.35 p99=45.25 hrtt=22.55us | h_busy=273.5ns minGHz=3.89 | stall=173.9ns exlmn=10.03 OK
+RETRY(0) mc direct_nc_u1q H=4 etc_mix: client rc=2:
+mc direct_nc_u1q H=4 K=4 etc_mix W=512 r=1 |   6.41 Mrps p50=76.95 p99=111.75 hrtt=44.55us | h_busy=370.9ns minGHz=3.88 | stall=262.0ns exlmn=35.90 OK
+mc sdp_fair      H=1 K=4 get8    W=  1 r=1 |   0.10 Mrps p50= 9.77 p99=10.54 hrtt= 5.32us | h_busy=484.9ns minGHz=3.90 | stall=37218.7ns exlmn=36.73 OK
+mc sdp_fair      H=1 K=4 get8    W=512 r=1 |   3.54 Mrps p50=141.85 p99=169.65 hrtt=130.95us | h_busy=281.4ns minGHz=3.87 | stall=926.6ns exlmn=19.83 OK
+mc sdp_fair      H=1 K=4 etc_mix W=512 r=1 |   3.31 Mrps p50=151.95 p99=177.95 hrtt=135.05us | h_busy=301.6ns minGHz=3.90 | stall=796.9ns exlmn=60.71 OK
+mc sdp_fair      H=4 K=4 get8    W=512 r=1 |  12.77 Mrps p50=39.25 p99=48.65 hrtt=22.55us | h_busy=283.6ns minGHz=3.88 | stall=168.8ns exlmn=18.63 OK
+mc sdp_fair      H=4 K=4 etc_mix W=512 r=1 |   6.31 Mrps p50=78.75 p99=98.05 hrtt=41.65us | h_busy=399.8ns minGHz=3.89 | stall=274.4ns exlmn=51.37 OK
+mc direct_wb     H=1 K=4 get8    W=  1 r=1 |   0.19 Mrps p50= 5.08 p99= 5.33 hrtt= 1.27us | h_busy=452.9ns minGHz=3.89 | stall=226.7ns exlmn=11.57 OK
+mc direct_wb     H=1 K=4 get8    W=512 r=1 |   3.50 Mrps p50=148.65 p99=161.85 hrtt=142.05us | h_busy=285.6ns minGHz=3.89 | stall=162.1ns exlmn=11.80 OK
+RETRY(0) mc direct_wb H=1 etc_mix: client rc=2:
+RETRY(1) mc direct_wb H=1 etc_mix: client rc=2:
+mc direct_wb     H=1 K=4 etc_mix W=512 r=1 |   3.34 Mrps p50=150.05 p99=188.75 hrtt=143.55us | h_busy=298.9ns minGHz=3.79 | stall=325.0ns exlmn=47.37 RETRY(2) ['host_min_ghz=3.793']
+mc direct_wb     H=4 K=4 get8    W=512 r=1 |  14.73 Mrps p50=34.05 p99=40.35 hrtt=22.05us | h_busy=271.1ns minGHz=3.86 | stall=112.5ns exlmn=10.80 OK
+mc direct_wb     H=4 K=4 etc_mix W=512 r=1 |   7.19 Mrps p50=68.35 p99=101.35 hrtt=38.45us | h_busy=369.5ns minGHz=3.88 | stall=204.5ns exlmn=35.62 OK
+kv sdp_fair      H=1 K=4 get64   W=  1 r=2 |   0.10 Mrps p50= 9.54 p99=10.20 hrtt= 5.07us | h_busy=191.1ns minGHz=3.90 | stall=36276.4ns exlmn=38.91 OK
+kv sdp_fair      H=1 K=4 get256  W=  1 r=2 |   0.10 Mrps p50= 9.70 p99=10.45 hrtt= 5.12us | h_busy=244.2ns minGHz=3.81 | stall=37036.5ns exlmn=43.28 OK
+kv sdp_fair      H=1 K=4 put4096 W=  1 r=2 |   0.07 Mrps p50=13.44 p99=14.52 hrtt= 6.55us | h_busy=441.7ns minGHz=3.75 | stall=50963.2ns exlmn=127.04 RETRY(0) ['host_min_ghz=3.754']
+kv sdp_fair      H=1 K=4 put4096 W=  1 r=2 |   0.07 Mrps p50=13.39 p99=14.36 hrtt= 6.53us | h_busy=430.5ns minGHz=3.90 | stall=50811.8ns exlmn=127.02 OK
+kv sdp_fair      H=1 K=4 get64   W=512 r=2 |  12.72 Mrps p50=39.95 p99=48.65 hrtt=21.05us | h_busy= 50.3ns minGHz=3.89 | stall=171.3ns exlmn=20.32 OK
+RETRY(0) kv sdp_fair H=1 get256: client rc=2:
+RETRY(1) kv sdp_fair H=1 get256: client rc=2:
+RETRY(2) kv sdp_fair H=1 get256: client rc=2:

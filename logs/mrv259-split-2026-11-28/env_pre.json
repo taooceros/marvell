@@ -1,0 +1,26 @@
+{
+  "ts": 1795893949.896355,
+  "host_cpu40_gov": "performance",
+  "host_cpu40_khz": "3900000",
+  "host_uncore_die1_khz": "2200000",
+  "host_edac": {
+    "/sys/devices/system/edac/mc/mc0/ce_count": "0",
+    "/sys/devices/system/edac/mc/mc0/ue_count": "0",
+    "/sys/devices/system/edac/mc/mc1/ce_count": "0",
+    "/sys/devices/system/edac/mc/mc1/ue_count": "0",
+    "/sys/devices/system/edac/mc/mc2/ce_count": "0",
+    "/sys/devices/system/edac/mc/mc2/ue_count": "0",
+    "/sys/devices/system/edac/mc/mc3/ce_count": "0",
+    "/sys/devices/system/edac/mc/mc3/ue_count": "0",
+    "/sys/devices/system/edac/mc/mc4/ce_count": "0",
+    "/sys/devices/system/edac/mc/mc4/ue_count": "0",
+    "/sys/devices/system/edac/mc/mc5/ce_count": "0",
+    "/sys/devices/system/edac/mc/mc5/ue_count": "0",
+    "/sys/devices/system/edac/mc/mc6/ce_count": "0",
+    "/sys/devices/system/edac/mc/mc6/ue_count": "0",
+    "/sys/devices/system/edac/mc/mc7/ce_count": "0",
+    "/sys/devices/system/edac/mc/mc7/ue_count": "0"
+  },
+  "card_edac": "/sys/devices/system/edac/cpu/cpu0/ce_count=0\n/sys/devices/system/edac/cpu/cpu0/ue_count=0\n/sys/devices/system/edac/cpu/cpu1/ce_count=0\n/sys/devices/system/edac/cpu/cpu1/ue_count=0\n/sys/devices/system/edac/cpu/cpu10/ce_count=0\n/sys/devices/system/edac/cpu/cpu10/ue_count=0\n/sys/devices/system/edac/cpu/cpu11/ce_count=0\n/sys/devices/system/edac/cpu/cpu11/ue_count=0\n/sys/devices/system/edac/cpu/cpu12/ce_count=0\n/sys/devices/system/edac/cpu/cpu12/ue_count=0\n/sys/devices/system/edac/cpu/cpu13/ce_count=0\n/sys/devices/system/edac/cpu/cpu13/ue_count=0\n/sys/devices/system/edac/cpu/cpu14/ce_count=0\n/sys/devices/system/edac/cpu/cpu14/ue_count=0\n/sys/devices/system/edac/cpu/cpu15/ce_count=0\n/sys/devices/system/edac/cpu/cpu15/ue_count=0\n/sys/devices/system/edac/cpu/cpu16/ce_count=0\n/sys/devices/system/edac/cpu/cpu16/ue_count=0\n/sys/devices/system/edac/cpu/cpu17/ce_count=0\n/sys/devices/system/edac/cpu/cpu17/ue_count=0\n/sys/devices/system/edac/cpu/cpu18/ce_count=0\n/sys/devices/system/edac/cpu/cpu18/ue_count=0\n/sys/devices/system/edac/cpu/cpu19/ce_count=0\n/sys/devices/system/edac/cpu/cpu19/ue_count=0\n/sys/devices/system/edac/cpu/cpu2/ce_count=0\n/sys/devices/system/edac/cpu/cpu2/ue_count=0\n/sys/devices/system/edac/cpu/cpu20/ce_count=0\n/sys/devices/system/edac/cpu/cpu20/ue_count=0\n/sys/devices/system/edac/cpu/cpu21/ce_count=0\n/sys/devices/system/edac/cpu/cpu21/ue_count=0\n/sys/devices/system/edac/cpu/cpu22/ce_count=0\n/sys/devices/system/edac/cpu/cpu22/ue_count=0\n/sys/devices/system/edac/cpu/cpu23/ce_count=0\n/sys/devices/system/edac/cpu/cpu23/ue_count=0\n/sys/devices/system/edac/cpu/cpu3/ce_count=0\n/sys/devices/system/edac/cpu/cpu3/ue_count=0\n/sys/devices/system/edac/cpu/cpu4/ce_count=0\n/sys/devices/system/edac/cpu/cpu4/ue_count=0\n/sys/devices/system/edac/cpu/cpu5/ce_count=0\n/sys/devices/system/edac/cpu/cpu5/ue_count=0\n/sys/devices/system/edac/cpu/cpu6/ce_count=0\n/sys/devices/system/edac/cpu/cpu6/ue_count=0\n/sys/devices/system/edac/cpu/cpu7/ce_count=0\n/sys/devices/system/edac/cpu/cpu7/ue_count=0\n/sys/devices/system/edac/cpu/cpu8/ce_count=0\n/sys/devices/system/edac/cpu/cpu8/ue_count=0\n/sys/devices/system/edac/cpu/cpu9/ce_count=0\n/sys/devices/system/edac/cpu/cpu9/ue_count=0\n/sys/devices/system/edac/ea/ea0/ce_count=0\n/sys/devices/system/edac/ea/ea0/ue_count=62\n/sys/devices/system/edac/gic/gic0/ce_count=0\n/sys/devices/system/edac/gic/gic0/ue_count=0\n/sys/devices/system/edac/llc/llc0/ce_count=0\n/sys/devices/system/edac/llc/llc0/ue_count=0\n/sys/devices/system/edac/mc/mc0/ce_count=0\n/sys/devices/system/edac/mc/mc0/ce_noinfo_count=0\n/sys/devices/system/edac/mc/mc0/ue_count=0\n/sys/devices/system/edac/mc/mc0/ue_noinfo_count=0\n/sys/devices/system/edac/mdc/mdc0/ce_count=0\n/sys/devices/system/edac/mdc/mdc0/ue_count=0",
+  "card_eth0": "Speed: 100000Mb/s\n\tLink detected: yes"
+}

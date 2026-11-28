@@ -13,6 +13,7 @@ Concise ledger of non-obvious hardware, SDK, OS, and measurement pitfalls discov
 - **Plain `rdtsc` under-measures MMIO polling RTT by ~0.5 µs**: `rdtsc` executes speculatively before the preceding MMIO load completes. Always timestamp arrivals with `dpdk::rdtsc_after_loads()` (`RDTSCP`).
 - **Minor page faults distort tail latency**: always lock memory and bind NUMA policy via `testbed::rt` (`mlockall` + `MPOL_BIND` + `PageFaults` audit) before entering measurement loops.
 - **Background builds disturb live Socket-1 measurements**: pin background `cargo build` / `mrv-check` runs to Socket 0 (`taskset -c 0-31`) when Socket 1 is running live card benchmarks.
+- **Per-worker table replication overflows L3/DDIO**: cloning a 32.5 MiB KV table per host worker (`4 × 32.5 = 130 MiB > 60 MiB` LLC) inflated LLC load misses 846× and cut throughput; share one table across host workers and ensure every measured Socket-1 core (not just `cpu40`) stays frequency-pinned (MRV-259).
 
 ## BAR4, MMIO & Card Memory Ordering
 
@@ -21,6 +22,8 @@ Concise ledger of non-obvious hardware, SDK, OS, and measurement pitfalls discov
 - **Single 64-bit loads only on card CSR `/dev/mem` mmaps**: never slice (`m[o:o+8]`) or iterate an mmap array (raises SEI-UER errors; EDAC logs them ~20 s later). Read known registers via single 64-bit accesses only, as in `card-scripts/bar4idx7.py`, and never probe guessed CSR offsets.
 - **Card BAR4 ring `MT_NORMAL_NC` needs no `MAIR_EL1` edit**: use `card-kmod/bar4_mair/` (`enable_custom_mair=0`) + `testbed::bar4_nc` to map the 4 MiB BAR4 slot-15 ring as standard Linux `MT_NORMAL_NC (0x44)` (MRV-245, MRV-259).
 - **PEM0 outbound regions (248–255) are store-only**: loading through an outbound region that the host does not complete raises an SError on the card. Always restore regions on exit (`ctrlc` with `termination` feature + `testbed::mmio`).
+- **BAR4 `Normal-WB` snoop wall requires both TX catching up AND unbatched host `MOVDIR64B`**: `Normal-WB` collapses to ~10–13 Mrps only when card TX polling catches the host write frontier without cross-request MMIO batching (`bm=0`); TX-saturated loops or batched `MOVDIR64B` bursts naturally stagger the frontier so `Normal-WB` retains L1/L2 prefetching (+26%–45% when TX-bound), whereas `MT_NORMAL_NC (0x44) + u1_ldpq` eliminates the snoop wall unconditionally without backoff (MRV-259).
+- **Avoid shared per-packet `AtomicU64` arrays across split RX/TX card cores**: packing 8 `u64` timestamps per 64 B line (`host_t0`) written by RX cores and read by TX cores adds ~6.6 `EXLMN/RPC` and ~4.1 `L2D inval/RPC` of cross-core false sharing; sample or carry timestamps inline in the request slot instead (MRV-259).
 
 ## DPDK, `octeon_ep` & Card Control Path
 

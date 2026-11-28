@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 340" width="1120" height="340" font-family="Noto Sans CJK SC, PingFang SC, DejaVu Sans, sans-serif">
+  <rect width="1120" height="340" fill="#ffffff"/>
+
+  <defs>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#374151"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+
+  <!-- Title (short) -->
+  <text x="560" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#111827">双机 100GbE 实测拓扑（mercury ⇄ saturn，CN106 仅作网卡）</text>
+
+  <!-- Left: mercury (Client Host) -->
+  <rect x="36" y="64" width="236" height="190" rx="12" fill="#f9fafb" stroke="#374151" stroke-width="2"/>
+  <rect x="36" y="64" width="236" height="40" rx="12" fill="#374151"/>
+  <rect x="36" y="88" width="236" height="16" fill="#374151"/>
+  <text x="154" y="90" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">主机 A：mercury</text>
+  <text x="154" y="136" text-anchor="middle" font-size="15" font-weight="600" fill="#111827">x86 压测客户端</text>
+  <text x="154" y="164" text-anchor="middle" font-size="13" fill="#4b5563">8 线程闭环（W = 1 / 512）</text>
+  <rect x="64" y="186" width="180" height="46" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.4"/>
+  <text x="154" y="214" text-anchor="middle" font-size="13.5" font-weight="600" fill="#374151">mlx5 100GbE 网卡</text>
+
+  <!-- 100GbE Fiber link -->
+  <line x1="278" y1="158" x2="386" y2="158" stroke="#374151" stroke-width="3" marker-start="url(#arr-dark)" marker-end="url(#arr-dark)"/>
+  <text x="332" y="142" text-anchor="middle" font-size="13.5" font-weight="700" fill="#111827">100GbE 光纤</text>
+  <text x="332" y="180" text-anchor="middle" font-size="12" fill="#6b7280">RoCEv2 UD</text>
+
+  <!-- Right outer container: saturn server + plugged-in CN106 NIC -->
+  <rect x="394" y="54" width="690" height="212" rx="14" fill="none" stroke="#9ca3af" stroke-width="1.6" stroke-dasharray="6,4"/>
+  <text x="1072" y="75" text-anchor="end" font-size="12" font-weight="600" fill="#6b7280">主机 B 物理机箱（saturn）</text>
+
+  <!-- Middle: CN106 NIC (accent) -->
+  <rect x="412" y="84" width="276" height="168" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.2"/>
+  <rect x="412" y="84" width="276" height="38" rx="10" fill="#1d4ed8"/>
+  <rect x="412" y="106" width="276" height="16" fill="#1d4ed8"/>
+  <text x="550" y="109" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">CN106（插槽网卡 / NIC）</text>
+  <text x="550" y="146" text-anchor="middle" font-size="13.5" font-weight="600" fill="#1e3a8a">K = 4 颗 ARM 转发核</text>
+  <rect x="430" y="162" width="110" height="72" rx="6" fill="#ffffff" stroke="#93c5fd" stroke-width="1.4"/>
+  <text x="485" y="191" text-anchor="middle" font-size="13" font-weight="600" fill="#1e3a8a">eth0 收发</text>
+  <text x="485" y="214" text-anchor="middle" font-size="11.5" fill="#4b5563">4RxQ / 4TxQ</text>
+  <rect x="552" y="162" width="118" height="72" rx="6" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.6"/>
+  <text x="611" y="186" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1d4ed8">BAR4 回包环</text>
+  <text x="611" y="206" text-anchor="middle" font-size="11.5" fill="#374151">Normal-WB vs</text>
+  <text x="611" y="222" text-anchor="middle" font-size="11.5" fill="#374151">MT_NORMAL_NC</text>
+
+  <!-- PCIe Gen5 x4 bus -->
+  <line x1="694" y1="158" x2="800" y2="158" stroke="#1d4ed8" stroke-width="3" marker-start="url(#arr-blue)" marker-end="url(#arr-blue)"/>
+  <text x="747" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">PCIe Gen5 x4</text>
+  <text x="747" y="180" text-anchor="middle" font-size="11.5" fill="#4b5563">DirectPush / SDP</text>
+
+  <!-- Far right: saturn x86 CPU -->
+  <rect x="808" y="84" width="258" height="168" rx="10" fill="#f9fafb" stroke="#374151" stroke-width="2"/>
+  <rect x="808" y="84" width="258" height="38" rx="10" fill="#374151"/>
+  <rect x="808" y="106" width="258" height="16" fill="#374151"/>
+  <text x="937" y="109" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">主机 B：saturn CPU</text>
+  <text x="937" y="146" text-anchor="middle" font-size="14" font-weight="600" fill="#111827">x86 业务服务端（H = 1 / 4 核）</text>
+  <rect x="828" y="162" width="218" height="32" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.3"/>
+  <text x="937" y="183" text-anchor="middle" font-size="12.5" font-weight="600" fill="#111827">KvStore（共享 32.5 MiB）</text>
+  <rect x="828" y="202" width="218" height="32" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.3"/>
+  <text x="937" y="223" text-anchor="middle" font-size="12.5" font-weight="600" fill="#111827">原版 Memcached 1.6.45</text>
+
+  <!-- Bottom E2E measurement bracket -->
+  <path d="M 154 274 L 154 294 L 937 294 L 937 274" fill="none" stroke="#374151" stroke-width="1.8"/>
+  <rect x="330" y="279" width="430" height="30" rx="15" fill="#f3f4f6" stroke="#d1d5db" stroke-width="1.2"/>
+  <text x="545" y="299" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">端到端吞吐（Mrps）与 RTT（µs）均由 mercury 实测</text>
+</svg>

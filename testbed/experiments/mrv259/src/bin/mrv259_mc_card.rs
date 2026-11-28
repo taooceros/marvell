@@ -38,7 +38,7 @@ mod imp {
     use clap::{Parser, ValueEnum};
     use dpdk::{
         Burst, CqePeekStats, Eal, EthStats, HostDma, Mbuf, Mempool, Memzone, PcieFunction, Port,
-        PortStats, QueuePair, rdtsc_after_loads,
+        PortStats, QueuePair, RxQueue, TxQueue, rdtsc_after_loads,
     };
     use testbed::inline::{NONCE_OFFSET, READY, READY_OFFSET, SLOT, SLOT_BYTES};
     use testbed::lease;
@@ -47,15 +47,15 @@ mod imp {
     };
     use mrv206::{
         BAR4_CELL_STRIDE_DEFAULT, BAR4_TOTAL_RING_BYTES, CTRL_BAR4_STRIDE, CTRL_CARD_ACK_GEN,
-        CTRL_CARD_CORES, CTRL_CREDIT_HYST, CTRL_HOST_READY_GEN, CTRL_RX_ZONE_IOVA, CellPoll,
-        ETH_MBUF_BUF_SIZE, FastHist, LARGE_SLOT_MASK, MAX_CARD_CORES, MAX_DRAIN, MAX_FRAG_PAYLOAD,
-        MAX_MC_BYTES, MAX_RPC_BYTES, MAX_SEG_BYTES, MC_MAGIC_REQ, MC_UDP_MAX_PAYLOAD, MC_UDP_PORT,
-        McCell, OP_DMA, OP_FRAG, OP_NET, OP_PROBE_WIRE, OP_PUSH, OP_PUSH_MAX_MC_BYTES,
-        ROCE_HDR_LEN, ROCE_ICRC_LEN, ROCE_UDP_PORT, RX_ZONE_BYTES, RoceTemplate, SDP_HDR_LEN,
-        SDP_MBUF_BUF_SIZE, SDP_MTU, SDP_UDP_DST_PORT, SYNC_ADDR, bar4_cell_offset,
-        credit_line_offset, large_rx_offset, mc_udp_opaque, pack_cell_meta, pack_wire_meta,
-        probe_cookie, push_cells_for_mc_len, roce_frag_cnt, rpc_seq_from_opaque, rx_ring_offset,
-        unpack_cell_meta, unpack_wire_meta, wire_frag_cnt, wire_total_bytes,
+        CTRL_CARD_CORES, CTRL_CARD_TX_CORES, CTRL_CREDIT_HYST, CTRL_HOST_READY_GEN,
+        CTRL_RX_ZONE_IOVA, CellPoll, ETH_MBUF_BUF_SIZE, FastHist, LARGE_SLOT_MASK, MAX_CARD_LANES,
+        MAX_DRAIN, MAX_FRAG_PAYLOAD, MAX_MC_BYTES, MAX_RPC_BYTES, MAX_SEG_BYTES, MC_MAGIC_REQ,
+        MC_UDP_MAX_PAYLOAD, MC_UDP_PORT, McCell, OP_DMA, OP_FRAG, OP_NET, OP_PROBE_WIRE, OP_PUSH,
+        OP_PUSH_MAX_MC_BYTES, ROCE_HDR_LEN, ROCE_ICRC_LEN, ROCE_UDP_PORT, RX_ZONE_BYTES,
+        RoceTemplate, SDP_HDR_LEN, SDP_MBUF_BUF_SIZE, SDP_MTU, SDP_UDP_DST_PORT, SYNC_ADDR,
+        bar4_cell_offset_k, credit_line_offset, large_rx_offset, mc_udp_opaque, pack_cell_meta,
+        pack_wire_meta, probe_cookie, push_cells_for_mc_len, roce_frag_cnt, rpc_seq_from_opaque,
+        rx_ring_offset_k, unpack_cell_meta, unpack_wire_meta, wire_frag_cnt, wire_total_bytes,
     };
 
     const ETH_DESC: u16 = 2048;
@@ -65,7 +65,13 @@ mod imp {
     const REASM_MASK: usize = REASM_SLOTS - 1;
     const STAGE_SLOTS: usize = 256;
     const STAGE_MASK: usize = STAGE_SLOTS - 1;
-    const TIMING_MASK: usize = 4095;
+    const TIMING_SLOTS: usize = 4096; // 8 threads x 512 slots/thread (zero cross-thread collision)
+    #[inline(always)]
+    fn timing_index(rpc_seq: u64) -> usize {
+        let tid = ((rpc_seq >> 34) & 7) as usize;
+        let lseq = (rpc_seq & 511) as usize;
+        (tid << 9) | lseq
+    }
     const VCHAN_TO_HOST: u16 = 0;
     const VCHAN_FROM_HOST: u16 = 1;
     const MAX_PEERS: usize = 8;
@@ -108,6 +114,16 @@ mod imp {
         bar4_nc: bool,
         #[arg(long, default_value = "/dev/bar4_mair")]
         bar4_nc_dev: String,
+        /// TX/RX split-core mode (DirectPush only): first `split_rx` lcores are dedicated RX cores,
+        /// remaining `n_cores - split_rx` lcores are dedicated TX cores. Default 0 = mixed mode.
+        #[arg(long, default_value_t = 0)]
+        split_rx: usize,
+        /// Optional empty-poll backoff in nanoseconds on TX BAR4 polling (default 0 = tight poll).
+        #[arg(long, default_value_t = 0)]
+        bar4_backoff_ns: u64,
+        /// Skip claiming DPI DMA VFs (for inline-only <=192 B DirectPush with >4 cores or split-core).
+        #[arg(long)]
+        no_dma: bool,
         #[arg(long, default_value_t = 0)]
         host_pf: u8,
         #[arg(long, default_value_t = 1)]
@@ -159,10 +175,10 @@ mod imp {
 
     const TAD_EVENTS: &[(&str, u64)] = &[
         ("tad_req_msh_in_any", 0x01),
-        ("tad_req_ltg_hit", 0x16),
-        ("tad_req_ltg_miss", 0x17),
-        ("tad_snp_sent", 0x2b),
-        ("tad_snp_msh_out_exlmn", 0x3b),
+        ("tad_req_msh_in_exlmn", 0x03),
+        ("tad_snp_msh_out_exlmn", 0x16),
+        ("tad_hit_ltg", 0x1e),
+        ("tad_req_msh_out_dss_rd", 0x0c),
     ];
 
     struct TadPmu {
@@ -177,6 +193,10 @@ mod imp {
                 Err(_) => return Ok(TadPmu { fds }),
             };
             let typ: u32 = typ_str.trim().parse()?;
+            let tad_cpu: i32 = fs::read_to_string("/sys/bus/event_source/devices/tad/cpumask")
+                .ok()
+                .and_then(|s| s.trim().split(|c| c == ',' || c == '-').next()?.parse().ok())
+                .unwrap_or(0);
             for &(name, cfg) in TAD_EVENTS {
                 let attr = PerfEventAttr {
                     type_: typ,
@@ -191,7 +211,7 @@ mod imp {
                         libc::SYS_perf_event_open,
                         &raw const attr,
                         -1i32 as libc::pid_t,
-                        0i32 as libc::c_int,
+                        tad_cpu as libc::c_int,
                         -1i32 as libc::c_int,
                         0 as libc::c_ulong,
                     )
@@ -251,6 +271,8 @@ mod imp {
         eth_tx_drops: u64,
         sdp_tx_drops: u64,
         probes: u64,
+        bar4_empty_polls: u64,
+        bar4_busy_polls: u64,
         cqe: CqePeekStats,
     }
 
@@ -271,6 +293,8 @@ mod imp {
             self.eth_tx_drops += o.eth_tx_drops;
             self.sdp_tx_drops += o.sdp_tx_drops;
             self.probes += o.probes;
+            self.bar4_empty_polls += o.bar4_empty_polls;
+            self.bar4_busy_polls += o.bar4_busy_polls;
             self.cqe.peek_empty += o.cqe.peek_empty;
             self.cqe.peek_hit += o.cqe.peek_hit;
             self.cqe.ldadda_calls += o.cqe.ldadda_calls;
@@ -362,6 +386,7 @@ mod imp {
         bar4_stride: AtomicU64,
         card_mac: [u8; 6],
         card_ip: [u8; 4],
+        host_t0: Vec<AtomicU64>,
     }
 
     impl Shared {
@@ -383,6 +408,7 @@ mod imp {
                 bar4_stride: AtomicU64::new(BAR4_CELL_STRIDE_DEFAULT as u64),
                 card_mac,
                 card_ip,
+                host_t0: (0..TIMING_SLOTS).map(|_| AtomicU64::new(0)).collect(),
             }
         }
 
@@ -494,6 +520,10 @@ mod imp {
         mode: Mode,
         rx_mode: RxMode,
         n_cores: usize,
+        n_rx: usize,
+        n_tx: usize,
+        split_rx: usize,
+        bar4_backoff_ns: u64,
         tot: &CoreSnapshot,
         hist: &FastHist,
         per_core: &[CoreSnapshot],
@@ -503,6 +533,8 @@ mod imp {
     ) -> String {
         let per_in: Vec<String> = per_core.iter().map(|c| c.rpcs_in.to_string()).collect();
         let per_out: Vec<String> = per_core.iter().map(|c| c.rpcs_out.to_string()).collect();
+        let per_b4e: Vec<String> = per_core.iter().map(|c| c.bar4_empty_polls.to_string()).collect();
+        let per_b4b: Vec<String> = per_core.iter().map(|c| c.bar4_busy_polls.to_string()).collect();
         let sdp_str = match sdp_st {
             Some(s) => format!(
                 ",\"sdp_ipackets\":{},\"sdp_opackets\":{},\"sdp_imissed\":{},\"sdp_ierrors\":{},\"sdp_oerrors\":{},\"sdp_rx_nombuf\":{}",
@@ -511,10 +543,14 @@ mod imp {
             None => String::new(),
         };
         format!(
-            "{{\"mode\":\"{:?}\",\"rx_mode\":\"{:?}\",\"n_cores\":{},\"eth_rx_pkts\":{},\"eth_tx_pkts\":{},\"rpcs_in\":{},\"rpcs_out\":{},\"small_in\":{},\"large_in\":{},\"small_out\":{},\"large_out\":{},\"per_core_in\":[{}],\"per_core_out\":[{}],\"bad_wire\":{},\"bad_host\":{},\"torn_bar4\":{},\"dma_failed\":{},\"eth_tx_drops\":{},\"sdp_tx_drops\":{},\"probes\":{},\"cqe\":{{\"peek_empty\":{},\"peek_hit\":{},\"ldadda_calls\":{},\"pkts_popped\":{},\"w9_wait_retries\":{},\"watchdog_ldadda\":{},\"watchdog_head_mismatch\":{},\"err_pkts_freed\":{},\"mseg_pkts\":{},\"fallback_ldadda\":{}}},\"host_rtt_cnt\":{},\"host_rtt_p50_us\":{:.3},\"host_rtt_p99_us\":{:.3},\"host_rtt_mean_us\":{:.3},\"eth_ipackets\":{},\"eth_opackets\":{},\"eth_ibytes\":{},\"eth_obytes\":{},\"eth_imissed\":{},\"eth_ierrors\":{},\"eth_oerrors\":{},\"eth_rx_nombuf\":{},\"eth_xstats_nz\":{}{}}}",
+            "{{\"mode\":\"{:?}\",\"rx_mode\":\"{:?}\",\"n_cores\":{},\"n_rx\":{},\"n_tx\":{},\"split\":{},\"bar4_backoff_ns\":{},\"eth_rx_pkts\":{},\"eth_tx_pkts\":{},\"rpcs_in\":{},\"rpcs_out\":{},\"small_in\":{},\"large_in\":{},\"small_out\":{},\"large_out\":{},\"bar4_empty_polls\":{},\"bar4_busy_polls\":{},\"per_core_in\":[{}],\"per_core_out\":[{}],\"per_core_bar4_empty\":[{}],\"per_core_bar4_busy\":[{}],\"bad_wire\":{},\"bad_host\":{},\"torn_bar4\":{},\"dma_failed\":{},\"eth_tx_drops\":{},\"sdp_tx_drops\":{},\"probes\":{},\"cqe\":{{\"peek_empty\":{},\"peek_hit\":{},\"ldadda_calls\":{},\"pkts_popped\":{},\"w9_wait_retries\":{},\"watchdog_ldadda\":{},\"watchdog_head_mismatch\":{},\"err_pkts_freed\":{},\"mseg_pkts\":{},\"fallback_ldadda\":{}}},\"host_rtt_cnt\":{},\"host_rtt_p50_us\":{:.3},\"host_rtt_p99_us\":{:.3},\"host_rtt_mean_us\":{:.3},\"eth_ipackets\":{},\"eth_opackets\":{},\"eth_ibytes\":{},\"eth_obytes\":{},\"eth_imissed\":{},\"eth_ierrors\":{},\"eth_oerrors\":{},\"eth_rx_nombuf\":{},\"eth_xstats_nz\":{}{}}}",
             mode,
             rx_mode,
             n_cores,
+            n_rx,
+            n_tx,
+            split_rx > 0,
+            bar4_backoff_ns,
             tot.eth_rx_pkts,
             tot.eth_tx_pkts,
             tot.rpcs_in,
@@ -523,8 +559,12 @@ mod imp {
             tot.large_in,
             tot.small_out,
             tot.large_out,
+            tot.bar4_empty_polls,
+            tot.bar4_busy_polls,
             per_in.join(","),
             per_out.join(","),
+            per_b4e.join(","),
+            per_b4b.join(","),
             tot.bad_wire,
             tot.bad_host,
             tot.torn_bar4,
@@ -650,6 +690,22 @@ mod imp {
         }
     }
 
+    #[inline(always)]
+    fn flush_txq<'e>(tq: &mut TxQueue<'_, 'e>, burst: &mut Burst<'e, MAX_DRAIN>, drops: &mut u64) {
+        let mut retries = 0u32;
+        while !burst.is_empty() {
+            let sent = tq.tx(burst);
+            if sent == 0 {
+                retries += 1;
+                if retries > 200_000 {
+                    *drops += burst.len() as u64;
+                    burst.clear();
+                    break;
+                }
+            }
+        }
+    }
+
     fn build_arp_reply_mbuf<'e>(
         pool: &Mempool<'e>,
         card_mac: [u8; 6],
@@ -749,7 +805,7 @@ mod imp {
     #[inline(always)]
     fn send_mc_to_eth<'e>(
         eth_pool: &Mempool<'e>,
-        qp: &mut QueuePair<'_, 'e>,
+        tq: &mut TxQueue<'_, 'e>,
         eth_tx: &mut Burst<'e, MAX_DRAIN>,
         peer: &ClientPeer,
         rpc_seq: u64,
@@ -764,7 +820,7 @@ mod imp {
                     let take = MC_UDP_MAX_PAYLOAD.min(mc_len - off);
                     if let Some(m) = build_std_udp_mbuf(eth_pool, up, &mc_slice[off..off + take]) {
                         if let Err(m_back) = eth_tx.push(m) {
-                            flush_qp(qp, eth_tx, &mut cnt.eth_tx_drops);
+                            flush_txq(tq, eth_tx, &mut cnt.eth_tx_drops);
                             let _ = eth_tx.push(m_back);
                         }
                         cnt.eth_tx_pkts += 1;
@@ -779,7 +835,7 @@ mod imp {
                 if frag_cnt == 1 {
                     if let Some(m) = build_roce_raw_mbuf(eth_pool, rp, mc_slice) {
                         if let Err(m_back) = eth_tx.push(m) {
-                            flush_qp(qp, eth_tx, &mut cnt.eth_tx_drops);
+                            flush_txq(tq, eth_tx, &mut cnt.eth_tx_drops);
                             let _ = eth_tx.push(m_back);
                         }
                         cnt.eth_tx_pkts += 1;
@@ -813,7 +869,7 @@ mod imp {
                         let icrc = tpl.icrc(&dst[ROCE_HDR_LEN..ROCE_HDR_LEN + MAX_SEG_BYTES]);
                         dst[ROCE_HDR_LEN + MAX_SEG_BYTES..total].copy_from_slice(&icrc.to_le_bytes());
                         if let Err(m_back) = eth_tx.push(m) {
-                            flush_qp(qp, eth_tx, &mut cnt.eth_tx_drops);
+                            flush_txq(tq, eth_tx, &mut cnt.eth_tx_drops);
                             let _ = eth_tx.push(m_back);
                         }
                         cnt.eth_tx_pkts += 1;
@@ -822,7 +878,7 @@ mod imp {
             }
         }
         if eth_tx.len() >= 16 {
-            flush_qp(qp, eth_tx, &mut cnt.eth_tx_drops);
+            flush_txq(tq, eth_tx, &mut cnt.eth_tx_drops);
         }
     }
 
@@ -858,8 +914,17 @@ mod imp {
         hdr
     }
 
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum WorkerRole {
+        Mixed(usize),
+        Rx(usize),
+        Tx(usize),
+    }
+
     struct WorkerInput<'p, 'e> {
-        eth_qp: QueuePair<'p, 'e>,
+        role: WorkerRole,
+        eth_rxq: Option<RxQueue<'p, 'e>>,
+        eth_txq: TxQueue<'p, 'e>,
         sdp_qp: Option<QueuePair<'p, 'e>>,
         wc_win: Option<OutboundWindow>,
         dma: Option<HostDma<'e>>,
@@ -891,28 +956,56 @@ mod imp {
 
         let (eal, _) = Eal::init(eal_args)?;
         let n_cores = eal.lcores();
-        if n_cores == 0 || n_cores > MAX_CARD_CORES {
-            return Err(format!("expected 1..={} lcores, got {}", MAX_CARD_CORES, n_cores).into());
+        let split_rx = args.split_rx;
+        let (n_rx, n_tx) = if split_rx == 0 {
+            if !matches!(n_cores, 1 | 2 | 4 | 8) {
+                return Err(format!("mixed mode requires 1/2/4/8 lcores, got {n_cores}").into());
+            }
+            (n_cores, n_cores)
+        } else {
+            if args.mode != Mode::Direct {
+                return Err("--split-rx is only supported in --mode direct".into());
+            }
+            if split_rx >= n_cores {
+                return Err(format!("--split-rx {split_rx} must be < total lcores {n_cores}").into());
+            }
+            let nr = split_rx;
+            let nt = n_cores - split_rx;
+            if !matches!(nr, 1 | 2 | 4 | 8) || !matches!(nt, 1 | 2 | 4 | 8) {
+                return Err(format!("split mode requires n_rx and n_tx in {{1,2,4,8}}, got {nr} RX + {nt} TX").into());
+            }
+            (nr, nt)
+        };
+        if n_rx > MAX_CARD_LANES || n_tx > MAX_CARD_LANES {
+            return Err(format!("n_rx={n_rx} n_tx={n_tx} exceeds MAX_CARD_LANES={MAX_CARD_LANES}").into());
         }
         let tsc_hz = eal.tsc_hz() as f64;
         let ticks_to_ns = 1e9 / tsc_hz;
+        let bar4_backoff_ticks = if args.bar4_backoff_ns > 0 {
+            ((args.bar4_backoff_ns as f64) * tsc_hz / 1e9).round() as u64
+        } else {
+            0
+        };
 
         let tad_pmu = Arc::new(TadPmu::open()?);
 
-        // 1. Physical 100GbE `eth0` (4RxQ/4TxQ RSS)
+        // 1. Physical 100GbE `eth0` (n_rx RxQ RSS, n_tx (+ n_rx probe in split mode) TxQ)
         let eth_id = Port::by_name(&eal, &args.eth_dev)?;
         let eth_sock = Port::socket_of(&eal, eth_id);
-        let eth_pool_sz = (16384 * n_cores as u32).min(65535);
+        let eth_rx_q = n_rx as u16;
+        let eth_tx_q = if split_rx > 0 { (n_tx + n_rx) as u16 } else { n_cores as u16 };
+        let eth_pool_sz = (16384 * (n_rx.max(n_tx) as u32)).min(65535);
         let eth_pool = Mempool::new_with_buf_size(&eal, "m206_eth_pool", eth_pool_sz, ETH_MBUF_BUF_SIZE, eth_sock)?;
-        let mut eth_port = Port::start_with_opts_rss(
+        let mut eth_port = Port::start_with_opts_rss_asym(
             &eal,
             eth_id,
             &eth_pool,
-            n_cores as u16,
+            eth_rx_q,
+            eth_tx_q,
             ETH_DESC,
             ETH_DESC,
             Some(1500),
-            n_cores > 1,
+            n_rx > 1,
         )?;
         eth_port.promiscuous()?;
         let card_mac = eth_port.mac();
@@ -952,10 +1045,9 @@ mod imp {
             sdp_pool = None;
         }
 
-        // 3. Per-core contiguous reasm & tx_stage memzones
-        let mut reasm_mzs: Vec<Memzone<'_>> = Vec::with_capacity(n_cores);
-        let mut stage_mzs: Vec<Memzone<'_>> = Vec::with_capacity(n_cores);
-        for c in 0..n_cores {
+        // 3. Per-lane contiguous reasm (n_rx) & tx_stage (n_tx) memzones
+        let mut reasm_mzs: Vec<Memzone<'_>> = Vec::with_capacity(n_rx);
+        for c in 0..n_rx {
             let rmz = Memzone::reserve_contiguous(
                 &eal,
                 &format!("m206_reasm_{c}"),
@@ -965,6 +1057,9 @@ mod imp {
             )?;
             unsafe { std::ptr::write_bytes(rmz.as_ptr(), 0, REASM_SLOTS * MAX_RPC_BYTES) };
             reasm_mzs.push(rmz);
+        }
+        let mut stage_mzs: Vec<Memzone<'_>> = Vec::with_capacity(n_tx);
+        for c in 0..n_tx {
             let smz = Memzone::reserve_contiguous(
                 &eal,
                 &format!("m206_stage_{c}"),
@@ -976,12 +1071,12 @@ mod imp {
             stage_mzs.push(smz);
         }
 
-        // 4. DirectPush BAR4 + 4x PEM0 WC windows + 4x exclusive bidirectional DPI VFs
+        // 4. DirectPush BAR4 + up to 8 PEM0 WC windows (regions 255..255-n_rx+1) + optional DPI VFs
         let bar4_mz: Option<Memzone<'_>>;
         let _bar4_win: Option<Bar4Window>;
         let _bar4_nc: Option<testbed::bar4_nc::Bar4NcMapping>;
-        let mut wc_wins: Vec<Option<OutboundWindow>> = Vec::with_capacity(n_cores);
-        let mut dmas: Vec<Option<HostDma<'_>>> = Vec::with_capacity(n_cores);
+        let mut wc_wins: Vec<Option<OutboundWindow>> = (0..n_cores).map(|_| None).collect();
+        let mut dmas: Vec<Option<HostDma<'_>>> = (0..n_cores).map(|_| None).collect();
 
         if args.mode == Mode::Direct {
             let mz = Memzone::reserve_contiguous(&eal, "m206_bar4", SLOT_BYTES, eth_sock, SLOT_BYTES as u32)?;
@@ -989,19 +1084,25 @@ mod imp {
                 std::ptr::write_bytes(mz.as_ptr(), 0, SLOT_BYTES);
                 mz.as_ptr().add(READY_OFFSET).cast::<u64>().write_volatile(READY);
                 mz.as_ptr().add(NONCE_OFFSET).cast::<u64>().write_volatile(0);
-                mz.as_ptr().add(CTRL_CARD_CORES).cast::<u64>().write_volatile(n_cores as u64);
+                mz.as_ptr().add(CTRL_CARD_CORES).cast::<u64>().write_volatile(n_rx as u64);
+                mz.as_ptr().add(CTRL_CARD_TX_CORES).cast::<u64>().write_volatile(n_tx as u64);
             }
             let pa = mz.phys_addr().ok_or("rte_mem_virt2phy failed on BAR4 memzone")?;
             let bw = Bar4Window::claim(SLOT, pa)?;
-            let dma_list: Vec<&str> = args.dma_devs.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
-            if dma_list.len() < n_cores {
-                return Err(format!("need {} DPI VFs in --dma-devs, got {}", n_cores, dma_list.len()).into());
-            }
+            let dma_list: Vec<&str> = if args.no_dma {
+                Vec::new()
+            } else {
+                args.dma_devs.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect()
+            };
             let host = PcieFunction { core: 0, pf: args.host_pf, vf: args.host_vf };
-            for c in 0..n_cores {
-                wc_wins.push(Some(OutboundWindow::claim(255 - c, args.host_pf, args.host_vf, !args.no_wc)?));
-                let dma = HostDma::start_bidir(&eal, dma_list[c], DMA_DESC, host)?;
-                dmas.push(Some(dma));
+            for r in 0..n_rx {
+                wc_wins[r] = Some(OutboundWindow::claim(255 - r, args.host_pf, args.host_vf, !args.no_wc)?);
+            }
+            if split_rx == 0 && !dma_list.is_empty() && dma_list.len() >= n_cores {
+                for c in 0..n_cores {
+                    let dma = HostDma::start_bidir(&eal, dma_list[c], DMA_DESC, host)?;
+                    dmas[c] = Some(dma);
+                }
             }
             bar4_mz = Some(mz);
             _bar4_win = Some(bw);
@@ -1017,10 +1118,6 @@ mod imp {
                 None
             };
         } else {
-            for _ in 0..n_cores {
-                wc_wins.push(None);
-                dmas.push(None);
-            }
             bar4_mz = None;
             _bar4_win = None;
             _bar4_nc = None;
@@ -1029,6 +1126,7 @@ mod imp {
         let bar4_ptr_usize = bar4_mz.as_ref().map_or(0usize, |m| m.as_ptr() as usize);
         let bar4_ring_ptr_usize = _bar4_nc.as_ref().map_or(bar4_ptr_usize, |m| m.as_ptr() as usize);
         let use_bar4_nc = args.bar4_nc;
+        let bar4_backoff_ns = args.bar4_backoff_ns;
 
         let sync_listener = TcpListener::bind(&args.sync)?;
         sync_listener.set_nonblocking(true)?;
@@ -1038,7 +1136,7 @@ mod imp {
             None
         };
 
-        let (eth_stats, eth_qps) = eth_port.split_queues();
+        let (eth_stats, mut eth_rxqs, mut eth_txqs) = eth_port.split_rx_tx_queues();
         let _ = eth_stats.stats_reset();
         let _ = eth_stats.xstats_reset();
 
@@ -1052,19 +1150,57 @@ mod imp {
             };
 
         let mut inputs: Vec<WorkerInput<'_, '_>> = Vec::with_capacity(n_cores);
-        for (c, eth_qp) in eth_qps.into_iter().enumerate() {
-            inputs.push(WorkerInput {
-                eth_qp,
-                sdp_qp: sdp_qps_opt[c].take(),
-                wc_win: wc_wins[c].take(),
-                dma: dmas[c].take(),
-                reasm_ptr: reasm_mzs[c].as_ptr() as usize,
-                reasm_iova: reasm_mzs[c].iova(),
-                tx_stage_ptr: stage_mzs[c].as_ptr() as usize,
-                tx_stage_iova: stage_mzs[c].iova(),
-            });
+        if split_rx == 0 {
+            let mut rx_it = eth_rxqs.drain(..);
+            let mut tx_it = eth_txqs.drain(..);
+            for c in 0..n_cores {
+                inputs.push(WorkerInput {
+                    role: WorkerRole::Mixed(c),
+                    eth_rxq: Some(rx_it.next().unwrap()),
+                    eth_txq: tx_it.next().unwrap(),
+                    sdp_qp: sdp_qps_opt[c].take(),
+                    wc_win: wc_wins[c].take(),
+                    dma: dmas[c].take(),
+                    reasm_ptr: reasm_mzs[c].as_ptr() as usize,
+                    reasm_iova: reasm_mzs[c].iova(),
+                    tx_stage_ptr: stage_mzs[c].as_ptr() as usize,
+                    tx_stage_iova: stage_mzs[c].iova(),
+                });
+            }
+        } else {
+            let mut probe_txqs = eth_txqs.split_off(n_tx);
+            let mut rx_it = eth_rxqs.drain(..);
+            let mut probe_tx_it = probe_txqs.drain(..);
+            let mut tx_it = eth_txqs.drain(..);
+            for r in 0..n_rx {
+                inputs.push(WorkerInput {
+                    role: WorkerRole::Rx(r),
+                    eth_rxq: Some(rx_it.next().unwrap()),
+                    eth_txq: probe_tx_it.next().unwrap(),
+                    sdp_qp: None,
+                    wc_win: wc_wins[r].take(),
+                    dma: None,
+                    reasm_ptr: reasm_mzs[r].as_ptr() as usize,
+                    reasm_iova: reasm_mzs[r].iova(),
+                    tx_stage_ptr: 0,
+                    tx_stage_iova: 0,
+                });
+            }
+            for t in 0..n_tx {
+                inputs.push(WorkerInput {
+                    role: WorkerRole::Tx(t),
+                    eth_rxq: None,
+                    eth_txq: tx_it.next().unwrap(),
+                    sdp_qp: None,
+                    wc_win: None,
+                    dma: None,
+                    reasm_ptr: 0,
+                    reasm_iova: 0,
+                    tx_stage_ptr: stage_mzs[t].as_ptr() as usize,
+                    tx_stage_iova: stage_mzs[t].iova(),
+                });
+            }
         }
-
         let mode = args.mode;
         let rx_mode = args.rx_mode;
         let watchdog_interval = args.watchdog_interval;
@@ -1102,6 +1238,9 @@ mod imp {
                                     "PING" => "{\"ok\":true}".to_string(),
                                     "PMU_SNAP" => pmu_srv.snap_json(),
                                     "RESET" => {
+                                        for slot in &sh_srv.host_t0 {
+                                            slot.store(0, Ordering::Relaxed);
+                                        }
                                         let _ = sh_srv.run_cmd(1);
                                         let _ = eth_stats_srv.stats_reset();
                                         let _ = eth_stats_srv.xstats_reset();
@@ -1111,6 +1250,9 @@ mod imp {
                                         "{\"ok\":true}".to_string()
                                     }
                                     "RESET_PEERS" => {
+                                        for slot in &sh_srv.host_t0 {
+                                            slot.store(0, Ordering::Relaxed);
+                                        }
                                         {
                                             let mut pg = sh_srv.peers.lock().unwrap();
                                             *pg = [None; MAX_PEERS];
@@ -1144,6 +1286,10 @@ mod imp {
                                                 mode,
                                                 rx_mode,
                                                 n_cores,
+                                                n_rx,
+                                                n_tx,
+                                                split_rx,
+                                                bar4_backoff_ns,
                                                 &tot,
                                                 &hist,
                                                 &per_core,
@@ -1176,8 +1322,11 @@ mod imp {
                 Mode::Direct => "direct ready",
             };
             println!(
-                "MRV206_CARD {ready_name} n_cores={} rx_mode={:?} mac={:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} tsc_hz={:.0}",
+                "MRV206_CARD {ready_name} n_cores={} n_rx={} n_tx={} split={} rx_mode={:?} mac={:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} tsc_hz={:.0}",
                 n_cores,
+                n_rx,
+                n_tx,
+                split_rx > 0,
                 rx_mode,
                 card_mac[0],
                 card_mac[1],
@@ -1204,7 +1353,6 @@ mod imp {
 
                 let mut sdp_host_mac = [0xffu8; 6];
                 let mut reasm_meta = vec![ReasmMeta::default(); REASM_SLOTS];
-                let mut host_t0 = vec![0u64; TIMING_MASK + 1];
                 let mut to_inflight: VecDeque<ToHostJob> = VecDeque::with_capacity(256);
                 let mut from_inflight: VecDeque<FromHostJob> = VecDeque::with_capacity(256);
                 let mut drained_push: Vec<DrainedPush> = Vec::with_capacity(MAX_DRAIN);
@@ -1226,6 +1374,11 @@ mod imp {
                 let mut large_rx_next: usize = 0;
                 let mut tx_stage_next: usize = 0;
 
+                let (_do_rx, rx_lane, do_tx, tx_lane) = match inp.role {
+                    WorkerRole::Mixed(c) => (true, c, true, c),
+                    WorkerRole::Rx(r) => (true, r, false, 0),
+                    WorkerRole::Tx(t) => (false, 0, true, t),
+                };
                 let reasm_ptr = inp.reasm_ptr as *mut u8;
                 let tx_stage_ptr = inp.tx_stage_ptr as *mut u8;
                 let bar_base_ptr = bar4_ptr_usize as *mut u8;
@@ -1251,7 +1404,9 @@ mod imp {
                         if g > handled_cmd_gen {
                             let cmd = word & 0xf;
                             if rx_mode == RxMode::CqeDirectSafe {
-                                let _ = inp.eth_qp.cn10k_cqe_direct_sync();
+                                if let Some(rq) = inp.eth_rxq.as_mut() {
+                                    let _ = rq.cn10k_cqe_direct_sync();
+                                }
                             }
                             if cmd == 1 {
                                 cnt = CoreSnapshot::default();
@@ -1347,7 +1502,9 @@ mod imp {
                                                 } else {
                                                     unsafe { win.as_ptr().add(off) }
                                                 };
-                                                credit_ptr = unsafe { wc_ptr.add(credit_line_offset(core_idx)) };
+                                                if do_tx {
+                                                    credit_ptr = unsafe { wc_ptr.add(credit_line_offset(tx_lane)) };
+                                                }
                                                 unsafe { std::arch::asm!("dsb sy; isb", options(nostack, preserves_flags)) };
                                             }
                                             Err(e) => {
@@ -1385,16 +1542,20 @@ mod imp {
                     // ---------------------------------------------------------
                     // 1. Poll `eth0` RX queue (default / cqe-peek / cqe-direct-safe)
                     // ---------------------------------------------------------
-                    let n_eth = match rx_mode {
-                        RxMode::Default => inp.eth_qp.rx(&mut eth_rx),
-                        RxMode::CqePeek => inp.eth_qp.rx_cqe_peek(&mut eth_rx, Some(&mut cnt.cqe), false),
-                        RxMode::CqeDirectSafe => inp.eth_qp.rx_cqe_direct_safe(
-                            &mut eth_rx,
-                            Some(&mut cnt.cqe),
-                            true,
-                            true,
-                            watchdog_interval,
-                        ),
+                    let n_eth = if let Some(rq) = inp.eth_rxq.as_mut() {
+                        match rx_mode {
+                            RxMode::Default => rq.rx(&mut eth_rx),
+                            RxMode::CqePeek => rq.rx_cqe_peek(&mut eth_rx, Some(&mut cnt.cqe), false),
+                            RxMode::CqeDirectSafe => rq.rx_cqe_direct_safe(
+                                &mut eth_rx,
+                                Some(&mut cnt.cqe),
+                                true,
+                                true,
+                                watchdog_interval,
+                            ),
+                        }
+                    } else {
+                        0
                     };
 
                     if n_eth > 0 {
@@ -1415,7 +1576,7 @@ mod imp {
                                             src_ip,
                                         ) {
                                             if let Err(m_back) = eth_tx.push(m) {
-                                                flush_qp(&mut inp.eth_qp, &mut eth_tx, &mut cnt.eth_tx_drops);
+                                                flush_txq(&mut inp.eth_txq, &mut eth_tx, &mut cnt.eth_tx_drops);
                                                 let _ = eth_tx.push(m_back);
                                             }
                                         }
@@ -1491,12 +1652,12 @@ mod imp {
                                                 let tmp_peer = RocePeer::new(sh_ref.card_mac, sh_ref.card_ip, src_mac, src_ip, src_qpn);
                                                 let mut rep = [0u8; 64];
                                                 rep[0..8].copy_from_slice(&w0.to_le_bytes());
-                                                rep[8..16].copy_from_slice(&(core_idx as u64).to_le_bytes());
+                                                rep[8..16].copy_from_slice(&(rx_lane as u64).to_le_bytes());
                                                 rep[16..24].copy_from_slice(&cookie.to_le_bytes());
                                                 rep[56..64].copy_from_slice(&w0.to_le_bytes());
                                                 if let Some(m) = build_roce_raw_mbuf(eth_pool_ref, &tmp_peer, &rep) {
                                                     if let Err(m_back) = eth_tx.push(m) {
-                                                        flush_qp(&mut inp.eth_qp, &mut eth_tx, &mut cnt.eth_tx_drops);
+                                                        flush_txq(&mut inp.eth_txq, &mut eth_tx, &mut cnt.eth_tx_drops);
                                                         let _ = eth_tx.push(m_back);
                                                     }
                                                     cnt.eth_tx_pkts += 1;
@@ -1659,7 +1820,7 @@ mod imp {
                                     if let Some(p) = local_peers[tid].as_ref() {
                                         send_mc_to_eth(
                                             eth_pool_ref,
-                                            &mut inp.eth_qp,
+                                            &mut inp.eth_txq,
                                             &mut eth_tx,
                                             p,
                                             rpc_seq,
@@ -1671,7 +1832,7 @@ mod imp {
                                 }
                                 Mode::Sdp => {
                                     if let (Some(sqp), Some(spool)) = (inp.sdp_qp.as_mut(), sdp_pool_ref) {
-                                        host_t0[(rpc_seq as usize) & TIMING_MASK] = rdtsc_after_loads();
+                                        sh_ref.host_t0[timing_index(rpc_seq)].store(rdtsc_after_loads(), Ordering::Relaxed);
                                         if let Some(mut m) = spool.alloc() {
                                             let flen = SDP_HDR_LEN + total_bytes;
                                             if let Some(buf) = m.append(flen as u16) {
@@ -1696,12 +1857,12 @@ mod imp {
                                     if local_host_gen == 0 || wc_ptr.is_null() {
                                         return;
                                     }
-                                    host_t0[(rpc_seq as usize) & TIMING_MASK] = rdtsc_after_loads();
+                                    sh_ref.host_t0[timing_index(rpc_seq)].store(rdtsc_after_loads(), Ordering::Relaxed);
                                     if mc_len <= OP_PUSH_MAX_MC_BYTES {
                                         let cells = push_cells_for_mc_len(mc_len);
                                         let my_rx = rx_seq;
                                         rx_seq += 1;
-                                        let slot_ptr = unsafe { wc_ptr.add(rx_ring_offset(core_idx, my_rx)) };
+                                        let slot_ptr = unsafe { wc_ptr.add(rx_ring_offset_k(rx_lane, my_rx, n_rx)) };
                                         // Write extra cells 1..cells FIRST, then Cell 0 LAST
                                         for c in 1..cells {
                                             let mut cell = McCell::default();
@@ -1723,7 +1884,7 @@ mod imp {
                                         let lslot = large_rx_next & LARGE_SLOT_MASK;
                                         large_rx_next = large_rx_next.wrapping_add(1);
                                         let src_iova = inp.reasm_iova + (reasm_slot * MAX_RPC_BYTES) as u64;
-                                        let dst_iova = host_rx_iova + large_rx_offset(core_idx, lslot) as u64;
+                                        let dst_iova = host_rx_iova + large_rx_offset(rx_lane, lslot) as u64;
                                         loop {
                                             match dma.copy_vchan(VCHAN_TO_HOST, src_iova, dst_iova, total_bytes as u32) {
                                                 Ok(true) => {
@@ -1762,7 +1923,7 @@ mod imp {
                                                             notify.seal();
                                                             unsafe {
                                                                 store64_gathered(
-                                                                    wc_ptr.add(rx_ring_offset(core_idx, my_rx)),
+                                                                    wc_ptr.add(rx_ring_offset_k(rx_lane, my_rx, n_rx)),
                                                                     &notify.w,
                                                                 )
                                                             };
@@ -1791,7 +1952,7 @@ mod imp {
                             }
                         }
                         if !eth_tx.is_empty() {
-                            flush_qp(&mut inp.eth_qp, &mut eth_tx, &mut cnt.eth_tx_drops);
+                            flush_txq(&mut inp.eth_txq, &mut eth_tx, &mut cnt.eth_tx_drops);
                         }
                     }
 
@@ -1822,7 +1983,7 @@ mod imp {
                                             cnt.bad_host += 1;
                                             return;
                                         }
-                                        let t0 = host_t0[(rpc_seq as usize) & TIMING_MASK];
+                                        let t0 = sh_ref.host_t0[timing_index(rpc_seq)].load(Ordering::Relaxed);
                                         if t0 != 0 {
                                             let ns = ((now.saturating_sub(t0)) as f64 * ticks_to_ns) as u64;
                                             hist.record_ns(ns);
@@ -1837,7 +1998,7 @@ mod imp {
                                         if let Some(p) = local_peers[tid].as_ref() {
                                             send_mc_to_eth(
                                                 eth_pool_ref,
-                                                &mut inp.eth_qp,
+                                                &mut inp.eth_txq,
                                                 &mut eth_tx,
                                                 p,
                                                 rpc_seq,
@@ -1853,7 +2014,7 @@ mod imp {
                                         }
                                     });
                                     if !eth_tx.is_empty() {
-                                        flush_qp(&mut inp.eth_qp, &mut eth_tx, &mut cnt.eth_tx_drops);
+                                        flush_txq(&mut inp.eth_txq, &mut eth_tx, &mut cnt.eth_tx_drops);
                                     }
                                 }
                             }
@@ -1884,7 +2045,7 @@ mod imp {
                                             notify.seal();
                                             unsafe {
                                                 store64_gathered(
-                                                    wc_ptr.add(rx_ring_offset(core_idx, my_rx)),
+                                                    wc_ptr.add(rx_ring_offset_k(rx_lane, my_rx, n_rx)),
                                                     &notify.w,
                                                 )
                                             };
@@ -1894,14 +2055,15 @@ mod imp {
                             }
 
                             // 2b. Poll this core's exclusive BAR4 sub-ring for host replies
-                            if local_host_gen != 0 && !bar_base_ptr.is_null() {
+                            if do_tx && local_host_gen != 0 && !bar_base_ptr.is_null() {
                                 drained_push.clear();
                                 let mut from_queued = false;
                                 let bar_pos_before = bar_pos;
 
                                 for _ in 0..MAX_DRAIN {
-                                    let cell_ptr =
-                                        unsafe { bar_ring_ptr.add(bar4_cell_offset(core_idx, bar_pos, bar4_stride)) };
+                                    let cell_ptr = unsafe {
+                                        bar_ring_ptr.add(bar4_cell_offset_k(tx_lane, bar_pos, bar4_stride, n_tx))
+                                    };
                                     let poll_res = if use_bar4_nc {
                                         unsafe { McCell::poll_seq_ldpq(cell_ptr, bar_pos) }
                                     } else {
@@ -1927,10 +2089,11 @@ mod imp {
                                                 let mut all_ready = true;
                                                 for c in 1..cells {
                                                     let cp = unsafe {
-                                                        bar_ring_ptr.add(bar4_cell_offset(
-                                                            core_idx,
+                                                        bar_ring_ptr.add(bar4_cell_offset_k(
+                                                            tx_lane,
                                                             bar_pos + c as u64,
                                                             bar4_stride,
+                                                            n_tx,
                                                         ))
                                                     };
                                                     let epoll = if use_bar4_nc {
@@ -1998,13 +2161,23 @@ mod imp {
                                     }
                                 }
 
-                                // Update WC credit cursor if advanced past hysteresis
-                                if bar_pos > bar_pos_before && !credit_ptr.is_null() {
-                                    let consumed = bar_pos - 1;
-                                    if consumed.saturating_sub(last_credit_sent) >= credit_hyst {
-                                        last_credit_sent = consumed;
-                                        let cw = [consumed, 0, 0, 0, 0, 0, 0, consumed];
-                                        unsafe { store64_gathered(credit_ptr, &cw) };
+                                if bar_pos > bar_pos_before {
+                                    cnt.bar4_busy_polls += 1;
+                                    if !credit_ptr.is_null() {
+                                        let consumed = bar_pos - 1;
+                                        if consumed.saturating_sub(last_credit_sent) >= credit_hyst {
+                                            last_credit_sent = consumed;
+                                            let cw = [consumed, 0, 0, 0, 0, 0, 0, consumed];
+                                            unsafe { store64_gathered(credit_ptr, &cw) };
+                                        }
+                                    }
+                                } else {
+                                    cnt.bar4_empty_polls += 1;
+                                    if bar4_backoff_ticks > 0 {
+                                        let t_bk = rdtsc_after_loads();
+                                        while rdtsc_after_loads().wrapping_sub(t_bk) < bar4_backoff_ticks {
+                                            unsafe { std::arch::asm!("yield", options(nostack, preserves_flags)) };
+                                        }
                                     }
                                 }
 
@@ -2027,7 +2200,7 @@ mod imp {
                                         }
                                         let mc_slice = &push_mc_buf[..mc_len];
                                         let rpc_seq = rpc_seq_from_opaque(mc_udp_opaque(mc_slice));
-                                        let t0 = host_t0[(rpc_seq as usize) & TIMING_MASK];
+                                        let t0 = sh_ref.host_t0[timing_index(rpc_seq)].load(Ordering::Relaxed);
                                         if t0 != 0 {
                                             let ns = ((now.saturating_sub(t0)) as f64 * ticks_to_ns) as u64;
                                             hist.record_ns(ns);
@@ -2042,7 +2215,7 @@ mod imp {
                                         if let Some(p) = local_peers[tid].as_ref() {
                                             send_mc_to_eth(
                                                 eth_pool_ref,
-                                                &mut inp.eth_qp,
+                                                &mut inp.eth_txq,
                                                 &mut eth_tx,
                                                 p,
                                                 rpc_seq,
@@ -2056,7 +2229,7 @@ mod imp {
                                         }
                                     }
                                     if !eth_tx.is_empty() {
-                                        flush_qp(&mut inp.eth_qp, &mut eth_tx, &mut cnt.eth_tx_drops);
+                                        flush_txq(&mut inp.eth_txq, &mut eth_tx, &mut cnt.eth_tx_drops);
                                     }
                                 }
                             }
@@ -2072,7 +2245,7 @@ mod imp {
                                         let now = rdtsc_after_loads();
                                         for _ in 0..n {
                                             if let Some(job) = from_inflight.pop_front() {
-                                                let t0 = host_t0[(job.rpc_seq as usize) & TIMING_MASK];
+                                                let t0 = sh_ref.host_t0[timing_index(job.rpc_seq)].load(Ordering::Relaxed);
                                                 if t0 != 0 {
                                                     let ns = ((now.saturating_sub(t0)) as f64 * ticks_to_ns) as u64;
                                                     hist.record_ns(ns);
@@ -2095,7 +2268,7 @@ mod imp {
                                                 if let Some(p) = local_peers[tid].as_ref() {
                                                     send_mc_to_eth(
                                                         eth_pool_ref,
-                                                        &mut inp.eth_qp,
+                                                        &mut inp.eth_txq,
                                                         &mut eth_tx,
                                                         p,
                                                         job.rpc_seq,
@@ -2108,7 +2281,7 @@ mod imp {
                                             }
                                         }
                                         if !eth_tx.is_empty() {
-                                            flush_qp(&mut inp.eth_qp, &mut eth_tx, &mut cnt.eth_tx_drops);
+                                            flush_txq(&mut inp.eth_txq, &mut eth_tx, &mut cnt.eth_tx_drops);
                                         }
                                     }
                                 }

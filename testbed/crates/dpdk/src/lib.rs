@@ -762,6 +762,61 @@ impl<'e> Port<'e> {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_with_opts_rss_asym(
+        eal: &'e Eal,
+        id: u16,
+        rx_pool: &Mempool<'e>,
+        rx_queues: u16,
+        tx_queues: u16,
+        rx_desc: u16,
+        tx_desc: u16,
+        mtu: Option<u16>,
+        enable_rss: bool,
+    ) -> Result<Self> {
+        let socket = Self::socket_of(eal, id) as u32;
+        let mut rss_hf = 0u64;
+        unsafe {
+            check(
+                "dpdk_sys_eth_dev_configure_rss",
+                sys::dpdk_sys_eth_dev_configure_rss(
+                    id,
+                    rx_queues,
+                    tx_queues,
+                    enable_rss,
+                    &mut rss_hf,
+                ),
+            )?;
+            if let Some(m) = mtu {
+                check("rte_eth_dev_set_mtu", sys::rte_eth_dev_set_mtu(id, m))?;
+            }
+            for q in 0..rx_queues {
+                let rx = sys::rte_eth_rx_queue_setup(
+                    id,
+                    q,
+                    rx_desc,
+                    socket,
+                    std::ptr::null(),
+                    rx_pool.raw.as_ptr(),
+                );
+                check("rte_eth_rx_queue_setup", rx)?;
+            }
+            for q in 0..tx_queues {
+                let tx = sys::rte_eth_tx_queue_setup(id, q, tx_desc, socket, std::ptr::null());
+                check("rte_eth_tx_queue_setup", tx)?;
+            }
+            check("rte_eth_dev_start", sys::rte_eth_dev_start(id))?;
+        }
+        Ok(Port {
+            id,
+            rx_queues,
+            tx_queues,
+            rss_hf,
+            _eal: PhantomData,
+            _not_sync: PhantomData,
+        })
+    }
+
     pub fn start_per_queue(
         eal: &'e Eal,
         id: u16,
@@ -1276,6 +1331,66 @@ impl<'e> RxQueue<'_, 'e> {
         };
         burst.len += usize::from(n);
         n.into()
+    }
+
+    pub fn rx_cqe_peek<const N: usize>(
+        &mut self,
+        burst: &mut Burst<'e, N>,
+        stats: Option<&mut CqePeekStats>,
+        diag: bool,
+    ) -> usize {
+        let free = (N - burst.len) as u16;
+        let st_ptr = stats.map_or(std::ptr::null_mut(), |s| s as *mut _);
+        let n = unsafe {
+            sys::dpdk_sys_cn10k_rx_burst_cqe_peek(
+                self.port,
+                self.queue,
+                burst.raw_slots().add(burst.len),
+                free,
+                st_ptr,
+                if diag { 1 } else { 0 },
+            )
+        };
+        burst.len += usize::from(n);
+        n.into()
+    }
+
+    pub fn rx_cqe_direct_safe<const N: usize>(
+        &mut self,
+        burst: &mut Burst<'e, N>,
+        stats: Option<&mut CqePeekStats>,
+        full_clear: bool,
+        drop_err: bool,
+        watchdog_interval: u64,
+    ) -> usize {
+        let free = (N - burst.len) as u16;
+        let st_ptr = stats.map_or(std::ptr::null_mut(), |s| s as *mut _);
+        let mut flags = 0u32;
+        if full_clear {
+            flags |= 1;
+        }
+        if drop_err {
+            flags |= 2;
+        }
+        let n = unsafe {
+            sys::dpdk_sys_cn10k_rx_burst_cqe_direct_safe(
+                self.port,
+                self.queue,
+                burst.raw_slots().add(burst.len),
+                free,
+                st_ptr,
+                flags,
+                watchdog_interval,
+            )
+        };
+        burst.len += usize::from(n);
+        n.into()
+    }
+
+    pub fn cn10k_cqe_direct_sync(&mut self) -> std::result::Result<CqOracle, i32> {
+        let mut out = CqOracle::default();
+        let rc = unsafe { sys::dpdk_sys_cn10k_cqe_direct_sync(self.port, self.queue, &mut out) };
+        if rc == 0 { Ok(out) } else { Err(rc) }
     }
 }
 

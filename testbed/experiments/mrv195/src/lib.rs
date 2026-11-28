@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Maximum CN106 worker cores supported (`eth0 4RxQ/4TxQ` RSS).
 pub const MAX_CARD_CORES: usize = 4;
+pub const MAX_CARD_LANES: usize = 8;
 
 /// Number of KV keys in the open-addressing hash store (8192 keys x 4 KiB slab = 32 MiB).
 pub const KV_NUM_KEYS: usize = 8192;
@@ -40,6 +41,7 @@ pub const CTRL_CARD_ACK_GEN: usize = CTRL_BASE + 16;
 pub const CTRL_CARD_CORES: usize = CTRL_BASE + 24;
 pub const CTRL_CREDIT_HYST: usize = CTRL_BASE + 32;
 pub const CTRL_BAR4_STRIDE: usize = CTRL_BASE + 40;
+pub const CTRL_CARD_TX_CORES: usize = CTRL_BASE + 48;
 
 /// Unified 8 MiB contiguous host RX memzone on saturn (fits inside one 2 GiB PEM0 region
 /// and well within 60 MiB LLC / DDIO):
@@ -232,6 +234,29 @@ pub const fn bar4_cell_offset(core: usize, bar_pos: u64, stride: usize) -> usize
 #[inline(always)]
 pub const fn rx_ring_offset(core: usize, rx_seq: u64) -> usize {
     RX_RING_OFF + core * RX_SUBRING_BYTES + (((rx_seq - 1) as usize) & RX_SUBRING_MASK) * RX_SLOT_BYTES
+}
+
+/// Parameterized BAR4 sub-ring offset for `k_tx` in `{1, 2, 4, 8}` exclusive TX lanes
+/// partitioning the lower 2 MiB of BAR4 slot 15. Identical to `bar4_cell_offset` when `k_tx == 4`.
+#[inline(always)]
+pub const fn bar4_cell_offset_k(lane: usize, bar_pos: u64, stride: usize, k_tx: usize) -> usize {
+    let k = if k_tx == 0 { 1 } else { k_tx };
+    let subring_bytes = BAR4_TOTAL_RING_BYTES / k;
+    let mask = (subring_bytes / stride) - 1;
+    lane * subring_bytes + (((bar_pos - 1) as usize) & mask) * stride
+}
+
+/// Parameterized host RX sub-ring offset for `k_rx` in `{1, 2, 4, 8}` lanes within `[0..1 MiB)`.
+/// Identical to `rx_ring_offset` when `k_rx <= 4`; uses 512 x 256 B slots/lane when `k_rx == 8`.
+#[inline(always)]
+pub const fn rx_ring_offset_k(lane: usize, rx_seq: u64, k_rx: usize) -> usize {
+    if k_rx <= 4 {
+        RX_RING_OFF + lane * RX_SUBRING_BYTES + (((rx_seq - 1) as usize) & RX_SUBRING_MASK) * RX_SLOT_BYTES
+    } else {
+        let slots = 512usize;
+        let subring_bytes = slots * RX_SLOT_BYTES;
+        RX_RING_OFF + lane * subring_bytes + (((rx_seq - 1) as usize) & (slots - 1)) * RX_SLOT_BYTES
+    }
 }
 
 /// Offset of core `core`'s 64 B WC credit-cursor line inside host `rx_zone` (4 KiB spaced).

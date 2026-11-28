@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 360" width="920" height="360">
+  <rect width="920" height="360" fill="#ffffff"/>
+  <defs>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#4b5563"/>
+    </marker>
+    <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+
+  <style>
+    .t-head { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 16px; font-weight: 700; fill: #111827; }
+    .t-sub  { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 13px; font-weight: 600; fill: #4b5563; }
+    .t-box  { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 13px; font-weight: 600; fill: #1f2937; }
+    .t-sm   { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 11.5px; fill: #6b7280; }
+    .t-num-g{ font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 28px; font-weight: 700; fill: #1f2937; }
+    .t-num-m{ font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 28px; font-weight: 700; fill: #9ca3af; }
+    .t-num-r{ font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 28px; font-weight: 700; fill: #dc2626; }
+    .t-acc  { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 13px; font-weight: 700; fill: #dc2626; }
+  </style>
+
+  <!-- Left panel: TX Saturated / Natural Pacing -->
+  <rect x="24" y="22" width="416" height="316" rx="10" fill="#f9fafb" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="232" y="54" text-anchor="middle" class="t-head">TX 核满载（例：4 RX + 4 TX · get64）</text>
+  <text x="232" y="75" text-anchor="middle" class="t-sub">批处理自然错峰 · 空轮询 &lt; 1/RPC</text>
+
+  <rect x="44" y="100" width="142" height="52" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.4"/>
+  <text x="115" y="123" text-anchor="middle" class="t-box">Host 写 BAR4</text>
+  <text x="115" y="141" text-anchor="middle" class="t-sm">提前落盘整批</text>
+
+  <line x1="186" y1="126" x2="226" y2="126" stroke="#4b5563" stroke-width="1.8" marker-end="url(#arr-g)"/>
+
+  <rect x="232" y="100" width="188" height="52" rx="6" fill="#ffffff" stroke="#9ca3af" stroke-width="1.4"/>
+  <text x="326" y="123" text-anchor="middle" class="t-box">TX 核滞后排空</text>
+  <text x="326" y="141" text-anchor="middle" class="t-sm">WB 不撞墙 + L1/L2 预取</text>
+
+  <line x1="44" y1="184" x2="420" y2="184" stroke="#e5e7eb" stroke-width="1.2"/>
+
+  <text x="142" y="218" text-anchor="middle" class="t-sub">Normal-WB</text>
+  <text x="142" y="256" text-anchor="middle" class="t-num-g">27.0 Mrps</text>
+  <text x="142" y="280" text-anchor="middle" class="t-sm">hrtt 3.9 µs</text>
+
+  <text x="322" y="218" text-anchor="middle" class="t-sub">MT_NORMAL_NC</text>
+  <text x="322" y="256" text-anchor="middle" class="t-num-m">21.2 Mrps</text>
+  <text x="322" y="280" text-anchor="middle" class="t-sm">禁预取 +42 ns/RPC</text>
+
+  <text x="232" y="318" text-anchor="middle" class="t-box">Normal-WB 胜（+28%）</text>
+
+  <!-- Right panel: TX Outruns Host / Frontier Collision -->
+  <rect x="480" y="22" width="416" height="316" rx="10" fill="#fff5f5" stroke="#dc2626" stroke-width="1.8"/>
+  <text x="688" y="54" text-anchor="middle" class="t-head">TX 追上前沿 + 逐包写（8+8 · get64）</text>
+  <text x="688" y="75" text-anchor="middle" class="t-acc">无合批 MMIO (bm=0) · 紧贴前沿空轮询</text>
+
+  <rect x="500" y="100" width="142" height="52" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.4"/>
+  <text x="571" y="123" text-anchor="middle" class="t-box">Host 逐包写 BAR4</text>
+  <text x="571" y="141" text-anchor="middle" class="t-acc">WB 触发 EXLMN</text>
+
+  <line x1="642" y1="126" x2="682" y2="126" stroke="#dc2626" stroke-width="2.0" marker-end="url(#arr-r)"/>
+
+  <rect x="688" y="100" width="188" height="52" rx="6" fill="#ffffff" stroke="#dc2626" stroke-width="1.4"/>
+  <text x="782" y="123" text-anchor="middle" class="t-box">TX 核死盯前沿</text>
+  <text x="782" y="141" text-anchor="middle" class="t-acc">NC 绕过 L1/L2 零嗅探</text>
+
+  <line x1="500" y1="184" x2="876" y2="184" stroke="#fecaca" stroke-width="1.2"/>
+
+  <text x="598" y="218" text-anchor="middle" class="t-sub">Normal-WB（撞墙）</text>
+  <text x="598" y="256" text-anchor="middle" class="t-num-m">13.2 Mrps</text>
+  <text x="598" y="280" text-anchor="middle" class="t-sm">hrtt 34.2 µs</text>
+
+  <text x="778" y="218" text-anchor="middle" class="t-acc">MT_NORMAL_NC</text>
+  <text x="778" y="256" text-anchor="middle" class="t-num-r">35.4 Mrps</text>
+  <text x="778" y="280" text-anchor="middle" class="t-acc">hrtt 2.5 µs</text>
+
+  <text x="688" y="318" text-anchor="middle" class="t-acc">MT_NORMAL_NC 反超 2.67×</text>
+</svg>

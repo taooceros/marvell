@@ -1,0 +1,195 @@
+=== REP 0 (38 cases) ===
+RETRY(0) kv 4mixed direct_wb H=4 get64: client rc=2: | mrv195_client tid=5 warmup ended with inflight=1 tx=2402921 rx=2402920 bad=0 torn=0 stuck_lseq=[311176]
+kv 4mixed    direct_wb     H=4 get64  W=512 r=0 |  19.44 Mrps p50=25.55 p99=31.55 hrtt= 8.36us | b4e/r= 0.31 exl=11.67 dss=0.008 | mixStl=107.7ns m58= 6.5 minGHz=3.90 OK
+RETRY(0) kv 4mixed direct_wb H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199953,"cpu_khz_start":3857250,"cp
+kv 4mixed    direct_wb     H=4 get256 W=512 r=0 |  14.63 Mrps p50=33.85 p99=41.85 hrtt=11.21us | b4e/r= 0.43 exl=19.35 dss=0.016 | mixStl=131.7ns m58= 9.3 minGHz=3.90 OK
+kv 4mixed    direct_nc_u1q H=4 get64  W=512 r=0 |  15.45 Mrps p50=32.75 p99=39.35 hrtt=11.57us | b4e/r= 0.15 exl=12.32 dss=0.009 | mixStl=160.9ns m58= 6.9 minGHz=3.89 OK
+kv 4mixed    direct_nc_u1q H=4 get256 W=512 r=0 |  11.65 Mrps p50=42.65 p99=50.85 hrtt=15.87us | b4e/r= 0.17 exl=18.73 dss=0.012 | mixStl=204.5ns m58= 8.6 minGHz=3.89 OK
+kv 8mixed    direct_wb     H=4 get64  W=512 r=0 |  28.55 Mrps p50=14.96 p99=39.55 hrtt= 2.15us | b4e/r= 1.23 exl=14.26 dss=0.008 | mixStl=145.1ns m58= 8.5 minGHz=3.90 OK
+RETRY(0) kv 8mixed direct_wb H=4 get256: client rc=2: | mrv195_client tid=0 warmup ended with inflight=1 tx=1326684 rx=1326683 bad=0 torn=0 stuck_lseq=[1049932]
+kv 8mixed    direct_wb     H=4 get256 W=512 r=0 |  10.52 Mrps p50=55.65 p99=73.85 hrtt=44.25us | b4e/r=18.96 exl=25.03 dss=0.021 | mixStl=228.4ns m58=13.8 minGHz=3.89 OK
+kv 8mixed    direct_nc_u1q H=4 get64  W=512 r=0 |  28.78 Mrps p50=16.86 p99=23.95 hrtt= 2.92us | b4e/r= 0.17 exl=13.45 dss=0.006 | mixStl=173.8ns m58= 8.0 minGHz=3.89 OK
+RETRY(0) kv 8mixed direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=0 warmup ended with inflight=1 tx=2835754 rx=2835753 bad=0 torn=0 stuck_lseq=[1751599]
+RETRY(1) kv 8mixed direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199940,"cpu_khz_start":3900000,"cp
+RETRY(2) kv 8mixed direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=1 warmup ended with inflight=1 tx=2768012 rx=2768011 bad=0 torn=0 stuck_lseq=[1217549]
+kv 8mixed    direct_nc_u1q H=4 get256 W=512 r=0 |  22.29 Mrps p50=21.55 p99=30.65 hrtt= 4.92us | b4e/r= 0.19 exl=20.69 dss=0.009 | mixStl=215.1ns m58=10.2 minGHz=3.90 OK
+RETRY(0) kv split_4_4 direct_wb H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199951,"cpu_khz_start":3900000,"cp
+kv split_4_4 direct_wb     H=4 get64  W=512 r=0 |  27.03 Mrps p50=18.16 p99=24.85 hrtt= 3.92us | b4e/r= 0.52 exl=19.98 dss=0.016 | rxStl= 95.9 txStl= 91.0ns tx58= 6.0 minGHz=3.89 OK
+RETRY(0) kv split_4_4 direct_wb H=4 get256: client rc=2: | mrv195_client tid=7 warmup ended with inflight=1 tx=2570579 rx=2570578 bad=0 torn=0 stuck_lseq=[1264575]
+kv split_4_4 direct_wb     H=4 get256 W=512 r=0 |  20.63 Mrps p50=24.05 p99=30.35 hrtt=10.10us | b4e/r= 0.69 exl=26.67 dss=0.016 | rxStl=105.1 txStl=101.4ns tx58= 6.5 minGHz=3.90 OK
+kv split_4_4 direct_wb     H=1 get64  W=  1 r=0 |   0.19 Mrps p50= 5.16 p99= 5.39 hrtt= 0.98us | b4e/r=2663.55 exl=24.10 dss=0.550 | rxStl=319.6 txStl=601.1ns tx58= 7.6 minGHz=3.89 OK
+kv split_4_4 direct_nc_u1q H=4 get64  W=512 r=0 |  21.14 Mrps p50=23.65 p99=28.45 hrtt=11.16us | b4e/r= 0.27 exl=20.10 dss=0.018 | rxStl=103.5 txStl=133.2ns tx58= 5.7 minGHz=3.90 OK
+RETRY(0) kv split_4_4 direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199972,"cpu_khz_start":3840592,"cp
+kv split_4_4 direct_nc_u1q H=4 get256 W=512 r=0 |  14.21 Mrps p50=35.15 p99=41.85 hrtt=21.75us | b4e/r= 0.33 exl=27.22 dss=0.025 | rxStl=109.2 txStl=187.1ns tx58= 6.8 minGHz=3.89 OK
+kv split_4_4 direct_nc_u1q H=1 get64  W=  1 r=0 |   0.19 Mrps p50= 5.24 p99= 5.46 hrtt= 1.03us | b4e/r=887.52 exl=23.88 dss=0.598 | rxStl=336.6 txStl=7661.6ns tx58= 6.8 minGHz=3.89 OK
+kv split_4_8 direct_wb     H=4 get64  W=512 r=0 |  13.21 Mrps p50=39.05 p99=41.45 hrtt=33.55us | b4e/r=27.36 exl=23.37 dss=0.025 | rxStl=174.5 txStl=160.7ns tx58= 8.3 minGHz=3.90 OK
+kv split_4_8 direct_wb     H=4 get256 W=512 r=0 |  10.34 Mrps p50=57.15 p99=79.15 hrtt=44.55us | b4e/r=52.86 exl=30.59 dss=0.036 | rxStl=123.4 txStl=159.6ns tx58=10.0 minGHz=3.90 OK
+RETRY(0) kv split_4_8 direct_wb H=1 get64: client rc=2: | mrv195_client tid=4 warmup ended with inflight=1 tx=1784103 rx=1784102 bad=0 torn=0 stuck_lseq=[490756]
+kv split_4_8 direct_wb     H=1 get64  W=512 r=0 |  14.67 Mrps p50=38.65 p99=41.25 hrtt=33.45us | b4e/r=19.19 exl=23.30 dss=0.019 | rxStl=169.8 txStl=160.2ns tx58= 8.2 minGHz=3.89 OK
+kv split_4_8 direct_nc_u1q H=4 get64  W=512 r=0 |  28.03 Mrps p50=17.86 p99=23.75 hrtt= 1.55us | b4e/r= 0.71 exl=19.06 dss=0.018 | rxStl= 94.2 txStl=185.5ns tx58= 6.1 minGHz=3.89 OK
+RETRY(0) kv split_4_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=5 warmup ended with inflight=1 tx=3251702 rx=3251701 bad=0 torn=0 stuck_lseq=[1935107]
+RETRY(1) kv split_4_8 direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199945,"cpu_khz_start":3900003,"cp
+RETRY(2) kv split_4_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=5 warmup ended with inflight=1 tx=3243216 rx=3243215 bad=0 torn=0 stuck_lseq=[764971]
+kv split_4_8 direct_nc_u1q H=4 get256 W=512 r=0 |  26.05 Mrps p50=18.66 p99=28.25 hrtt= 3.38us | b4e/r= 0.38 exl=27.07 dss=0.016 | rxStl= 97.4 txStl=203.4ns tx58= 7.4 minGHz=3.90 OK
+kv split_4_8 direct_nc_u1q H=1 get64  W=512 r=0 |  25.96 Mrps p50=19.39 p99=24.25 hrtt=10.60us | b4e/r= 0.38 exl=21.54 dss=0.015 | rxStl=101.8 txStl=208.1ns tx58= 7.0 minGHz=3.89 OK
+kv split_8_8 direct_wb     H=4 get64  W=512 r=0 |  13.23 Mrps p50=39.35 p99=41.75 hrtt=34.15us | b4e/r=30.79 exl=23.69 dss=0.034 | rxStl=202.6 txStl=181.2ns tx58= 8.2 minGHz=3.88 OK
+kv split_8_8 direct_wb     H=4 get256 W=512 r=0 |  10.20 Mrps p50=57.65 p99=77.95 hrtt=46.45us | b4e/r=56.45 exl=30.86 dss=0.040 | rxStl=140.4 txStl=158.4ns tx58= 9.4 minGHz=3.89 OK
+RETRY(0) kv split_8_8 direct_nc_u1q H=4 get64: client rc=2: | mrv195_client tid=7 warmup ended with inflight=1 tx=4430777 rx=4430776 bad=0 torn=0 stuck_lseq=[2316808]
+RETRY(1) kv split_8_8 direct_nc_u1q H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199951,"cpu_khz_start":3900000,"cp
+RETRY(2) kv split_8_8 direct_nc_u1q H=4 get64: client rc=2: | mrv195_client tid=4 warmup ended with inflight=1 tx=4436011 rx=4436010 bad=0 torn=0 stuck_lseq=[2971799]
+kv split_8_8 direct_nc_u1q H=4 get64  W=512 r=0 |  35.36 Mrps p50=13.55 p99=20.25 hrtt= 2.46us | b4e/r= 0.43 exl=21.18 dss=0.015 | rxStl=117.2 txStl=155.8ns tx58= 6.1 minGHz=3.89 OK
+RETRY(0) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=4 warmup ended with inflight=1 tx=3260642 rx=3260641 bad=0 torn=0 stuck_lseq=[1958320]
+RETRY(1) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=5 warmup ended with inflight=1 tx=3240298 rx=3240297 bad=0 torn=0 stuck_lseq=[466272]
+RETRY(2) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=3 warmup ended with inflight=1 tx=3264553 rx=3264552 bad=0 torn=0 stuck_lseq=[958131]
+RETRY(3) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=4 warmup ended with inflight=1 tx=3257142 rx=3257141 bad=0 torn=0 stuck_lseq=[1931686]
+RETRY(4) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=5 warmup ended with inflight=2 tx=3243540 rx=3243538 bad=0 torn=0 stuck_lseq=[1883274, 1883275]
+FAILED_ALL_RETRIES: kv split_8_8 direct_nc_u1q H=4 get256 bk=0 bm=False rep=0
+kv split_4_8 direct_wb     bk=200 H=4 get64  W=512 r=0 |  13.31 Mrps p50=39.05 p99=41.45 hrtt=33.55us | b4e/r= 0.94 exl=23.32 dss=0.025 | rxStl=170.3 txStl=415.4ns tx58= 8.3 minGHz=3.90 OK
+kv split_4_8 direct_wb     bk=1000 H=4 get64  W=512 r=0 |  13.63 Mrps p50=38.95 p99=41.65 hrtt=33.15us | b4e/r= 0.27 exl=23.29 dss=0.025 | rxStl=157.6 txStl=400.8ns tx58= 8.5 minGHz=3.89 OK
+kv split_4_8 direct_wb     bk=3000 H=4 get64  W=512 r=0 |  26.44 Mrps p50=17.91 p99=38.95 hrtt= 1.83us | b4e/r= 0.04 exl=20.60 dss=0.018 | rxStl= 96.8 txStl=195.6ns tx58= 7.6 minGHz=3.90 OK
+RETRY(0) kv split_4_4 direct_nc_u1q H=1 get64: client rc=2: | mrv195_client tid=0 warmup ended with inflight=1 tx=3077 rx=3076 bad=0 torn=0 stuck_lseq=[3077]
+kv split_4_4 direct_nc_u1q bk=100 H=1 get64  W=  1 r=0 |   0.18 Mrps p50= 5.29 p99= 5.59 hrtt= 1.08us | b4e/r=79.48 exl=24.21 dss=55.484 | rxStl=319.5 txStl=17519.2ns tx58= 6.8 minGHz=3.90 OK
+RETRY(0) mc 4mixed direct_wb H=4 get8: client rc=2: | MRV206_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199938,"cpu_khz_start":3900000,"cp
+mc 4mixed    direct_wb     H=4 get8   W=512 r=0 |  14.76 Mrps p50=34.15 p99=38.15 hrtt=22.05us | b4e/r= 1.92 exl=10.87 dss=0.011 | mixStl=113.6ns m58= 6.4 minGHz=3.90 OK
+mc 4mixed    direct_nc_u1q H=4 get8   W=512 r=0 |  13.43 Mrps p50=37.15 p99=45.15 hrtt=22.15us | b4e/r= 0.21 exl=10.05 dss=0.013 | mixStl=172.7ns m58= 5.7 minGHz=3.88 OK
+mc split_4_4 direct_wb     H=4 get8   W=512 r=0 |  14.73 Mrps p50=34.25 p99=38.75 hrtt=23.35us | b4e/r= 8.24 exl=17.48 dss=0.030 | rxStl=114.0 txStl=114.4ns tx58= 5.2 minGHz=3.90 OK
+RETRY(0) mc split_4_4 direct_nc_u1q H=4 get8: client rc=2: | MRV206_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199952,"cpu_khz_start":3900003,"cp
+RETRY(1) mc split_4_4 direct_nc_u1q H=4 get8: client rc=2: | mrv206_client tid=0 warmup ended with inflight=1 tx=1804057 rx=1804056 bad=0 proto_err=0 val_err=0
+mc split_4_4 direct_nc_u1q H=4 get8   W=512 r=0 |  14.60 Mrps p50=34.45 p99=40.35 hrtt=23.05us | b4e/r= 0.82 exl=17.08 dss=0.016 | rxStl=113.4 txStl=176.7ns tx58= 4.8 minGHz=3.89 OK
+mc split_4_8 direct_wb     H=4 get8   W=512 r=0 |  14.49 Mrps p50=34.55 p99=41.75 hrtt=25.75us | b4e/r=38.85 exl=19.30 dss=0.025 | rxStl=120.8 txStl=138.2ns tx58= 6.7 minGHz=3.89 OK
+RETRY(0) mc split_4_8 direct_nc_u1q H=4 get8: client rc=2: | mrv206_client tid=4 warmup ended with inflight=1 tx=1835089 rx=1835088 bad=0 proto_err=0 val_err=0
+mc split_4_8 direct_nc_u1q H=4 get8   W=512 r=0 |  14.74 Mrps p50=33.95 p99=38.65 hrtt=22.55us | b4e/r=11.78 exl=17.44 dss=0.025 | rxStl=107.9 txStl=331.7ns tx58= 5.4 minGHz=3.89 OK
+mc split_8_8 direct_wb     H=8 get8   W=512 r=0 |  24.62 Mrps p50=20.45 p99=25.85 hrtt= 7.93us | b4e/r=12.95 exl=18.35 dss=0.037 | rxStl=111.6 txStl=144.2ns tx58= 5.6 minGHz=3.88 OK
+mc split_8_8 direct_wb     noBatch H=8 get8   W=512 r=0 |  16.51 Mrps p50=25.45 p99=41.35 hrtt=19.48us | b4e/r=10.28 exl=19.74 dss=0.023 | rxStl=231.9 txStl=201.3ns tx58= 6.2 minGHz=3.89 OK
+mc split_8_8 direct_nc_u1q H=8 get8   W=512 r=0 |  23.09 Mrps p50=21.95 p99=27.05 hrtt= 8.84us | b4e/r= 3.13 exl=17.70 dss=0.030 | rxStl=111.3 txStl=236.5ns tx58= 5.0 minGHz=3.87 OK
+mc split_8_8 direct_nc_u1q noBatch H=8 get8   W=512 r=0 |  21.30 Mrps p50=23.75 p99=28.35 hrtt=17.62us | b4e/r= 0.50 exl=18.22 dss=0.022 | rxStl=200.6 txStl=263.7ns tx58= 5.3 minGHz=3.88 OK
+=== REP 1 (38 cases) ===
+kv 4mixed    direct_nc_u1q H=4 get64  W=512 r=1 |  15.42 Mrps p50=32.65 p99=39.35 hrtt=11.74us | b4e/r= 0.16 exl=12.47 dss=0.009 | mixStl=161.5ns m58= 7.2 minGHz=3.89 OK
+kv 4mixed    direct_nc_u1q H=4 get256 W=512 r=1 |  11.60 Mrps p50=42.75 p99=51.05 hrtt=16.07us | b4e/r= 0.19 exl=18.83 dss=0.013 | mixStl=204.9ns m58= 8.7 minGHz=3.90 OK
+kv 4mixed    direct_wb     H=4 get64  W=512 r=1 |  19.47 Mrps p50=25.45 p99=31.55 hrtt= 8.39us | b4e/r= 0.33 exl=11.78 dss=0.009 | mixStl=107.3ns m58= 6.6 minGHz=3.88 OK
+RETRY(0) kv 4mixed direct_wb H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199964,"cpu_khz_start":3836908,"cp
+kv 4mixed    direct_wb     H=4 get256 W=512 r=1 |  14.69 Mrps p50=33.75 p99=41.75 hrtt=11.22us | b4e/r= 0.40 exl=19.08 dss=0.015 | mixStl=131.2ns m58= 9.1 minGHz=3.89 OK
+RETRY(0) kv 8mixed direct_nc_u1q H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199955,"cpu_khz_start":3900003,"cp
+kv 8mixed    direct_nc_u1q H=4 get64  W=512 r=1 |  28.76 Mrps p50=16.86 p99=24.05 hrtt= 2.94us | b4e/r= 0.18 exl=13.43 dss=0.005 | mixStl=174.1ns m58= 7.9 minGHz=3.88 OK
+kv 8mixed    direct_nc_u1q H=4 get256 W=512 r=1 |  22.29 Mrps p50=21.55 p99=30.65 hrtt= 4.91us | b4e/r= 0.20 exl=20.58 dss=0.010 | mixStl=215.0ns m58=10.1 minGHz=3.89 OK
+RETRY(0) kv 8mixed direct_wb H=4 get64: client rc=2: | mrv195_client tid=2 warmup ended with inflight=1 tx=2081102 rx=2081101 bad=0 torn=0 stuck_lseq=[198232]
+RETRY(1) kv 8mixed direct_wb H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199953,"cpu_khz_start":3899996,"cp
+RETRY(2) kv 8mixed direct_wb H=4 get64: client rc=2: | mrv195_client tid=3 warmup ended with inflight=1 tx=2617594 rx=2617593 bad=0 torn=0 stuck_lseq=[1396201]
+kv 8mixed    direct_wb     H=4 get64  W=512 r=1 |  22.36 Mrps p50=16.05 p99=40.15 hrtt= 2.85us | b4e/r= 2.89 exl=14.66 dss=0.006 | mixStl=171.7ns m58= 8.5 minGHz=3.89 OK
+RETRY(0) kv 8mixed direct_wb H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199955,"cpu_khz_start":3795366,"cp
+kv 8mixed    direct_wb     H=4 get256 W=512 r=1 |  10.54 Mrps p50=55.55 p99=73.85 hrtt=44.15us | b4e/r=18.79 exl=25.04 dss=0.021 | mixStl=228.7ns m58=13.8 minGHz=3.89 OK
+kv split_4_4 direct_nc_u1q H=4 get64  W=512 r=1 |  21.15 Mrps p50=23.65 p99=28.55 hrtt=11.10us | b4e/r= 0.27 exl=19.98 dss=0.018 | rxStl=103.0 txStl=132.9ns tx58= 5.7 minGHz=3.88 OK
+kv split_4_4 direct_nc_u1q H=4 get256 W=512 r=1 |  14.22 Mrps p50=35.15 p99=41.85 hrtt=21.65us | b4e/r= 0.35 exl=27.14 dss=0.029 | rxStl=108.9 txStl=186.9ns tx58= 6.8 minGHz=3.89 OK
+kv split_4_4 direct_nc_u1q H=1 get64  W=  1 r=1 |   0.19 Mrps p50= 5.24 p99= 5.46 hrtt= 1.03us | b4e/r=888.36 exl=23.24 dss=0.509 | rxStl=319.9 txStl=7280.3ns tx58= 6.8 minGHz=3.89 OK
+RETRY(0) kv split_4_4 direct_wb H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199950,"cpu_khz_start":3899996,"cp
+kv split_4_4 direct_wb     H=4 get64  W=512 r=1 |  27.07 Mrps p50=18.16 p99=24.65 hrtt= 3.90us | b4e/r= 0.56 exl=19.92 dss=0.017 | rxStl= 95.7 txStl= 90.9ns tx58= 6.0 minGHz=3.88 OK
+kv split_4_4 direct_wb     H=4 get256 W=512 r=1 |  20.63 Mrps p50=24.05 p99=30.35 hrtt=10.12us | b4e/r= 0.67 exl=26.75 dss=0.022 | rxStl=105.1 txStl=101.3ns tx58= 6.5 minGHz=3.88 OK
+kv split_4_4 direct_wb     H=1 get64  W=  1 r=1 |   0.19 Mrps p50= 5.17 p99= 5.38 hrtt= 0.98us | b4e/r=2616.38 exl=25.73 dss=0.551 | rxStl=319.6 txStl=474.9ns tx58= 7.6 minGHz=3.89 OK
+RETRY(0) kv split_4_8 direct_nc_u1q H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199964,"cpu_khz_start":3500000,"cp
+RETRY(1) kv split_4_8 direct_nc_u1q H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199942,"cpu_khz_start":3899996,"cp
+RETRY(2) kv split_4_8 direct_nc_u1q H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199951,"cpu_khz_start":3900003,"cp
+RETRY(3) kv split_4_8 direct_nc_u1q H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199946,"cpu_khz_start":3900000,"cp
+kv split_4_8 direct_nc_u1q H=4 get64  W=512 r=1 |  28.01 Mrps p50=17.89 p99=23.85 hrtt= 1.55us | b4e/r= 0.68 exl=19.02 dss=0.015 | rxStl= 94.3 txStl=185.4ns tx58= 6.1 minGHz=3.89 OK
+kv split_4_8 direct_nc_u1q H=4 get256 W=512 r=1 |  26.01 Mrps p50=18.70 p99=28.35 hrtt= 3.40us | b4e/r= 0.37 exl=27.39 dss=0.021 | rxStl= 97.6 txStl=203.8ns tx58= 7.6 minGHz=3.89 OK
+RETRY(0) kv split_4_8 direct_nc_u1q H=1 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199947,"cpu_khz_start":3899996,"cp
+kv split_4_8 direct_nc_u1q H=1 get64  W=512 r=1 |  26.01 Mrps p50=19.36 p99=23.75 hrtt=10.60us | b4e/r= 0.40 exl=21.52 dss=0.015 | rxStl=101.8 txStl=207.6ns tx58= 7.0 minGHz=3.90 OK
+kv split_4_8 direct_wb     H=4 get64  W=512 r=1 |  13.18 Mrps p50=39.05 p99=41.45 hrtt=33.55us | b4e/r=27.39 exl=23.32 dss=0.024 | rxStl=174.9 txStl=160.4ns tx58= 8.3 minGHz=3.89 OK
+RETRY(0) kv split_4_8 direct_wb H=4 get256: client rc=2: | mrv195_client tid=0 warmup ended with inflight=1 tx=1300264 rx=1300263 bad=0 torn=0 stuck_lseq=[897016]
+kv split_4_8 direct_wb     H=4 get256 W=512 r=1 |  10.35 Mrps p50=57.15 p99=79.15 hrtt=44.55us | b4e/r=53.07 exl=30.77 dss=0.034 | rxStl=123.1 txStl=160.6ns tx58=10.1 minGHz=3.90 OK
+kv split_4_8 direct_wb     H=1 get64  W=512 r=1 |  17.02 Mrps p50=37.95 p99=40.95 hrtt=33.05us | b4e/r=13.50 exl=22.83 dss=0.014 | rxStl=148.6 txStl=173.0ns tx58= 8.0 minGHz=3.89 OK
+kv split_8_8 direct_nc_u1q H=4 get64  W=512 r=1 |  35.36 Mrps p50=13.55 p99=20.25 hrtt= 2.46us | b4e/r= 0.47 exl=21.20 dss=0.017 | rxStl=117.3 txStl=155.8ns tx58= 6.1 minGHz=3.90 OK
+RETRY(0) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199957,"cpu_khz_start":3774600,"cp
+kv split_8_8 direct_nc_u1q H=4 get256 W=512 r=1 |  25.98 Mrps p50=18.54 p99=27.15 hrtt= 4.21us | b4e/r= 0.57 exl=28.39 dss=0.025 | rxStl=119.1 txStl=202.4ns tx58= 7.3 minGHz=3.89 OK
+kv split_8_8 direct_wb     H=4 get64  W=512 r=1 |  13.14 Mrps p50=39.35 p99=41.75 hrtt=34.15us | b4e/r=30.97 exl=23.62 dss=0.033 | rxStl=203.3 txStl=182.4ns tx58= 8.1 minGHz=3.90 OK
+RETRY(0) kv split_8_8 direct_wb H=4 get256: client rc=2: | mrv195_client tid=6 warmup ended with inflight=1 tx=1272158 rx=1272157 bad=0 torn=0 stuck_lseq=[499214]
+kv split_8_8 direct_wb     H=4 get256 W=512 r=1 |  10.19 Mrps p50=57.85 p99=77.95 hrtt=46.65us | b4e/r=56.20 exl=30.92 dss=0.040 | rxStl=140.1 txStl=158.4ns tx58= 9.4 minGHz=3.89 OK
+kv split_4_8 direct_wb     bk=200 H=4 get64  W=512 r=1 |  13.92 Mrps p50=38.95 p99=41.45 hrtt=33.55us | b4e/r= 0.88 exl=23.06 dss=0.024 | rxStl=164.0 txStl=395.8ns tx58= 8.3 minGHz=3.90 OK
+kv split_4_8 direct_wb     bk=1000 H=4 get64  W=512 r=1 |  14.24 Mrps p50=38.85 p99=41.65 hrtt=33.05us | b4e/r= 0.26 exl=22.99 dss=0.025 | rxStl=152.3 txStl=382.8ns tx58= 8.3 minGHz=3.89 OK
+kv split_4_8 direct_wb     bk=3000 H=4 get64  W=512 r=1 |  25.52 Mrps p50=18.04 p99=39.55 hrtt= 1.89us | b4e/r= 0.04 exl=20.74 dss=0.016 | rxStl= 97.3 txStl=203.6ns tx58= 7.5 minGHz=3.90 OK
+kv split_4_4 direct_nc_u1q bk=100 H=1 get64  W=  1 r=1 |   0.18 Mrps p50= 5.29 p99= 5.59 hrtt= 1.08us | b4e/r=78.68 exl=23.35 dss=54.889 | rxStl=314.1 txStl=17537.8ns tx58= 6.8 minGHz=3.89 OK
+mc 4mixed    direct_nc_u1q H=4 get8   W=512 r=1 |  13.66 Mrps p50=36.45 p99=44.75 hrtt=21.75us | b4e/r= 0.18 exl=10.14 dss=0.010 | mixStl=167.5ns m58= 5.8 minGHz=3.90 OK
+mc 4mixed    direct_wb     H=4 get8   W=512 r=1 |  14.72 Mrps p50=34.15 p99=39.25 hrtt=22.05us | b4e/r= 2.03 exl=10.95 dss=0.012 | mixStl=113.6ns m58= 6.4 minGHz=3.88 OK
+mc split_4_4 direct_nc_u1q H=4 get8   W=512 r=1 |  14.76 Mrps p50=34.05 p99=39.55 hrtt=22.55us | b4e/r= 0.71 exl=16.93 dss=0.021 | rxStl=113.5 txStl=175.3ns tx58= 4.8 minGHz=3.90 OK
+RETRY(0) mc split_4_4 direct_wb H=4 get8: client rc=2: | MRV206_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199948,"cpu_khz_start":3900000,"cp
+RETRY(1) mc split_4_4 direct_wb H=4 get8: client rc=2: | mrv206_client tid=3 warmup ended with inflight=1 tx=1890875 rx=1890874 bad=0 proto_err=0 val_err=0
+RETRY(2) mc split_4_4 direct_wb H=4 get8: client rc=2: | mrv206_client tid=2 warmup ended with inflight=1 tx=1885421 rx=1885420 bad=0 proto_err=0 val_err=0
+mc split_4_4 direct_wb     H=4 get8   W=512 r=1 |  14.76 Mrps p50=34.15 p99=38.45 hrtt=23.25us | b4e/r= 8.02 exl=17.68 dss=0.019 | rxStl=114.0 txStl=115.5ns tx58= 5.2 minGHz=3.90 OK
+mc split_4_8 direct_nc_u1q H=4 get8   W=512 r=1 |  14.72 Mrps p50=33.95 p99=38.95 hrtt=22.55us | b4e/r=11.93 exl=17.24 dss=0.026 | rxStl=106.8 txStl=331.2ns tx58= 5.4 minGHz=3.89 OK
+mc split_4_8 direct_wb     H=4 get8   W=512 r=1 |  14.49 Mrps p50=34.65 p99=41.15 hrtt=25.65us | b4e/r=39.05 exl=19.20 dss=0.027 | rxStl=118.8 txStl=136.1ns tx58= 6.7 minGHz=3.90 OK
+mc split_8_8 direct_nc_u1q H=8 get8   W=512 r=1 |  23.02 Mrps p50=21.95 p99=27.05 hrtt= 8.88us | b4e/r= 3.14 exl=17.93 dss=0.028 | rxStl=111.6 txStl=237.7ns tx58= 5.1 minGHz=3.88 OK
+mc split_8_8 direct_nc_u1q noBatch H=8 get8   W=512 r=1 |  21.38 Mrps p50=23.75 p99=28.15 hrtt=17.55us | b4e/r= 0.49 exl=18.54 dss=0.022 | rxStl=200.4 txStl=263.4ns tx58= 5.3 minGHz=3.90 OK
+mc split_8_8 direct_wb     H=8 get8   W=512 r=1 |  24.57 Mrps p50=20.45 p99=25.95 hrtt= 7.92us | b4e/r=12.76 exl=18.67 dss=0.038 | rxStl=111.7 txStl=145.4ns tx58= 5.6 minGHz=3.88 OK
+mc split_8_8 direct_wb     noBatch H=8 get8   W=512 r=1 |  17.79 Mrps p50=24.25 p99=41.05 hrtt=18.32us | b4e/r= 7.72 exl=19.62 dss=0.021 | rxStl=223.7 txStl=222.1ns tx58= 6.3 minGHz=3.88 OK
+=== REP 2 (38 cases) ===
+kv 4mixed    direct_wb     H=4 get64  W=512 r=2 |  19.46 Mrps p50=25.45 p99=31.55 hrtt= 8.34us | b4e/r= 0.33 exl=11.80 dss=0.009 | mixStl=107.4ns m58= 6.6 minGHz=3.90 OK
+kv 4mixed    direct_wb     H=4 get256 W=512 r=2 |  14.65 Mrps p50=33.85 p99=41.85 hrtt=11.19us | b4e/r= 0.47 exl=19.17 dss=0.016 | mixStl=131.9ns m58= 9.2 minGHz=3.90 OK
+kv 4mixed    direct_nc_u1q H=4 get64  W=512 r=2 |  15.42 Mrps p50=32.75 p99=39.35 hrtt=11.64us | b4e/r= 0.13 exl=12.41 dss=0.009 | mixStl=161.3ns m58= 7.1 minGHz=3.89 OK
+kv 4mixed    direct_nc_u1q H=4 get256 W=512 r=2 |  11.62 Mrps p50=42.65 p99=50.95 hrtt=16.14us | b4e/r= 0.19 exl=19.03 dss=0.013 | mixStl=204.7ns m58= 8.9 minGHz=3.89 OK
+kv 8mixed    direct_wb     H=4 get64  W=512 r=2 |  27.82 Mrps p50=15.04 p99=39.65 hrtt= 2.19us | b4e/r= 1.41 exl=14.31 dss=0.008 | mixStl=147.2ns m58= 8.4 minGHz=3.90 OK
+RETRY(0) kv 8mixed direct_wb H=4 get256: client rc=2: | mrv195_client tid=2 warmup ended with inflight=1 tx=1309270 rx=1309269 bad=0 torn=0 stuck_lseq=[244286]
+RETRY(1) kv 8mixed direct_wb H=4 get256: client rc=2: | mrv195_client tid=2 warmup ended with inflight=1 tx=1315387 rx=1315386 bad=0 torn=0 stuck_lseq=[1028768]
+kv 8mixed    direct_wb     H=4 get256 W=512 r=2 |  10.53 Mrps p50=55.65 p99=73.75 hrtt=44.25us | b4e/r=18.81 exl=24.95 dss=0.022 | mixStl=229.1ns m58=13.7 minGHz=3.90 OK
+kv 8mixed    direct_nc_u1q H=4 get64  W=512 r=2 |  28.78 Mrps p50=16.86 p99=24.05 hrtt= 2.92us | b4e/r= 0.17 exl=13.42 dss=0.006 | mixStl=173.8ns m58= 7.9 minGHz=3.89 OK
+RETRY(0) kv 8mixed direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199956,"cpu_khz_start":3818411,"cp
+RETRY(1) kv 8mixed direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=6 warmup ended with inflight=1 tx=2790417 rx=2790416 bad=0 torn=0 stuck_lseq=[320058]
+RETRY(2) kv 8mixed direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199944,"cpu_khz_start":3900000,"cp
+RETRY(3) kv 8mixed direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199950,"cpu_khz_start":3900000,"cp
+RETRY(4) kv 8mixed direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199948,"cpu_khz_start":3900000,"cp
+FAILED_ALL_RETRIES: kv 8mixed direct_nc_u1q H=4 get256 bk=0 bm=False rep=2
+kv split_4_4 direct_wb     H=4 get64  W=512 r=2 |  26.98 Mrps p50=18.21 p99=24.75 hrtt= 3.98us | b4e/r= 0.55 exl=20.27 dss=0.021 | rxStl= 96.1 txStl= 91.4ns tx58= 6.1 minGHz=3.90 OK
+RETRY(0) kv split_4_4 direct_wb H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199949,"cpu_khz_start":3800389,"cp
+RETRY(1) kv split_4_4 direct_wb H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199952,"cpu_khz_start":3900000,"cp
+RETRY(2) kv split_4_4 direct_wb H=4 get256: client rc=2: | mrv195_client tid=1 warmup ended with inflight=1 tx=2558813 rx=2558812 bad=0 torn=0 stuck_lseq=[873454]
+RETRY(3) kv split_4_4 direct_wb H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199950,"cpu_khz_start":3899996,"cp
+RETRY(4) kv split_4_4 direct_wb H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199948,"cpu_khz_start":3899996,"cp
+FAILED_ALL_RETRIES: kv split_4_4 direct_wb H=4 get256 bk=0 bm=False rep=2
+kv split_4_4 direct_wb     H=1 get64  W=  1 r=2 |   0.19 Mrps p50= 5.17 p99= 5.38 hrtt= 0.98us | b4e/r=2666.99 exl=25.68 dss=0.644 | rxStl=299.6 txStl=618.7ns tx58= 7.6 minGHz=3.89 OK
+kv split_4_4 direct_nc_u1q H=4 get64  W=512 r=2 |  21.16 Mrps p50=23.65 p99=28.45 hrtt=11.10us | b4e/r= 0.25 exl=20.04 dss=0.016 | rxStl=102.6 txStl=133.0ns tx58= 5.7 minGHz=3.89 OK
+kv split_4_4 direct_nc_u1q H=4 get256 W=512 r=2 |  14.22 Mrps p50=35.15 p99=41.85 hrtt=21.75us | b4e/r= 0.32 exl=27.04 dss=0.028 | rxStl=109.7 txStl=186.8ns tx58= 6.7 minGHz=3.90 OK
+kv split_4_4 direct_nc_u1q H=1 get64  W=  1 r=2 |   0.19 Mrps p50= 5.24 p99= 5.46 hrtt= 1.03us | b4e/r=890.85 exl=23.56 dss=0.503 | rxStl=320.4 txStl=7180.7ns tx58= 6.8 minGHz=3.90 OK
+kv split_4_8 direct_wb     H=4 get64  W=512 r=2 |  13.79 Mrps p50=38.95 p99=41.45 hrtt=33.55us | b4e/r=25.47 exl=23.19 dss=0.023 | rxStl=167.8 txStl=161.4ns tx58= 8.2 minGHz=3.88 OK
+RETRY(0) kv split_4_8 direct_wb H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199956,"cpu_khz_start":3770447,"cp
+kv split_4_8 direct_wb     H=4 get256 W=512 r=2 |  10.35 Mrps p50=57.05 p99=79.15 hrtt=44.45us | b4e/r=53.47 exl=30.28 dss=0.031 | rxStl=123.3 txStl=160.0ns tx58= 9.8 minGHz=3.90 OK
+kv split_4_8 direct_wb     H=1 get64  W=512 r=2 |  16.86 Mrps p50=38.15 p99=40.95 hrtt=33.15us | b4e/r=13.88 exl=22.85 dss=0.014 | rxStl=149.9 txStl=176.3ns tx58= 8.1 minGHz=3.90 OK
+RETRY(0) kv split_4_8 direct_nc_u1q H=4 get64: client rc=2: | mrv195_client tid=0 warmup ended with inflight=1 tx=3615255 rx=3615254 bad=0 torn=0 stuck_lseq=[3030715]
+kv split_4_8 direct_nc_u1q H=4 get64  W=512 r=2 |  28.05 Mrps p50=17.86 p99=23.75 hrtt= 1.55us | b4e/r= 0.70 exl=18.90 dss=0.017 | rxStl= 94.0 txStl=185.3ns tx58= 6.1 minGHz=3.90 OK
+RETRY(0) kv split_4_8 direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199969,"cpu_khz_start":3815938,"cp
+RETRY(1) kv split_4_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=6 warmup ended with inflight=2 tx=3229919 rx=3229917 bad=0 torn=0 stuck_lseq=[1247111, 1247113]
+RETRY(2) kv split_4_8 direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199953,"cpu_khz_start":3900000,"cp
+kv split_4_8 direct_nc_u1q H=4 get256 W=512 r=2 |  26.05 Mrps p50=18.66 p99=28.25 hrtt= 3.38us | b4e/r= 0.38 exl=26.99 dss=0.014 | rxStl= 97.5 txStl=203.4ns tx58= 7.4 minGHz=3.89 OK
+RETRY(0) kv split_4_8 direct_nc_u1q H=1 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199947,"cpu_khz_start":3900000,"cp
+RETRY(1) kv split_4_8 direct_nc_u1q H=1 get64: client rc=2: | mrv195_client tid=5 warmup ended with inflight=1 tx=3216745 rx=3216744 bad=0 torn=0 stuck_lseq=[2248241]
+kv split_4_8 direct_nc_u1q H=1 get64  W=512 r=2 |  25.85 Mrps p50=19.52 p99=24.45 hrtt=10.32us | b4e/r= 0.27 exl=21.28 dss=0.015 | rxStl=101.1 txStl=208.4ns tx58= 6.9 minGHz=3.89 OK
+RETRY(0) kv split_8_8 direct_wb H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199943,"cpu_khz_start":3900000,"cp
+kv split_8_8 direct_wb     H=4 get64  W=512 r=2 |  13.46 Mrps p50=39.35 p99=41.75 hrtt=34.15us | b4e/r=29.81 exl=23.75 dss=0.031 | rxStl=200.4 txStl=181.2ns tx58= 8.1 minGHz=3.89 OK
+RETRY(0) kv split_8_8 direct_wb H=4 get256: client rc=2: | mrv195_client tid=2 warmup ended with inflight=1 tx=1276746 rx=1276745 bad=0 torn=0 stuck_lseq=[219623]
+kv split_8_8 direct_wb     H=4 get256 W=512 r=2 |  10.21 Mrps p50=57.65 p99=78.05 hrtt=46.45us | b4e/r=56.08 exl=30.77 dss=0.044 | rxStl=140.4 txStl=158.6ns tx58= 9.3 minGHz=3.90 OK
+RETRY(0) kv split_8_8 direct_nc_u1q H=4 get64: client rc=2: | mrv195_client tid=2 warmup ended with inflight=1 tx=4447085 rx=4447084 bad=0 torn=0 stuck_lseq=[2707188]
+kv split_8_8 direct_nc_u1q H=4 get64  W=512 r=2 |  35.34 Mrps p50=13.55 p99=20.25 hrtt= 2.46us | b4e/r= 0.43 exl=21.24 dss=0.016 | rxStl=117.4 txStl=156.0ns tx58= 6.1 minGHz=3.90 OK
+RETRY(0) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=7 warmup ended with inflight=1 tx=3244293 rx=3244292 bad=0 torn=0 stuck_lseq=[618469]
+RETRY(1) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | mrv195_client tid=0 warmup ended with inflight=1 tx=3286016 rx=3286015 bad=0 torn=0 stuck_lseq=[1703350]
+RETRY(2) kv split_8_8 direct_nc_u1q H=4 get256: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199950,"cpu_khz_start":3899996,"cp
+kv split_8_8 direct_nc_u1q H=4 get256 W=512 r=2 |  25.96 Mrps p50=18.55 p99=27.15 hrtt= 4.21us | b4e/r= 0.56 exl=28.63 dss=0.021 | rxStl=118.8 txStl=202.5ns tx58= 7.3 minGHz=3.89 OK
+kv split_4_8 direct_wb     bk=200 H=4 get64  W=512 r=2 |  13.44 Mrps p50=39.05 p99=41.45 hrtt=33.55us | b4e/r= 0.92 exl=23.23 dss=0.024 | rxStl=169.1 txStl=411.5ns tx58= 8.3 minGHz=3.90 OK
+RETRY(0) kv split_4_8 direct_wb H=4 get64: client rc=2: | MRV195_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199954,"cpu_khz_start":3900000,"cp
+kv split_4_8 direct_wb     bk=1000 H=4 get64  W=512 r=2 |  13.76 Mrps p50=38.95 p99=41.65 hrtt=33.15us | b4e/r= 0.27 exl=23.34 dss=0.025 | rxStl=155.6 txStl=397.5ns tx58= 8.3 minGHz=3.90 OK
+RETRY(0) kv split_4_8 direct_wb H=4 get64: client rc=2: | mrv195_client tid=4 warmup ended with inflight=1 tx=3316096 rx=3316095 bad=0 torn=0 stuck_lseq=[1450256]
+kv split_4_8 direct_wb     bk=3000 H=4 get64  W=512 r=2 |  26.43 Mrps p50=18.00 p99=38.75 hrtt= 1.82us | b4e/r= 0.04 exl=20.62 dss=0.015 | rxStl= 96.6 txStl=195.9ns tx58= 7.5 minGHz=3.89 OK
+kv split_4_4 direct_nc_u1q bk=100 H=1 get64  W=  1 r=2 |   0.18 Mrps p50= 5.29 p99= 5.58 hrtt= 1.08us | b4e/r=79.54 exl=24.12 dss=55.532 | rxStl=323.9 txStl=17522.5ns tx58= 6.8 minGHz=3.89 OK
+mc 4mixed    direct_wb     H=4 get8   W=512 r=2 |  14.74 Mrps p50=34.15 p99=38.25 hrtt=22.05us | b4e/r= 1.97 exl=10.95 dss=0.013 | mixStl=114.3ns m58= 6.4 minGHz=3.90 OK
+mc 4mixed    direct_nc_u1q H=4 get8   W=512 r=2 |  13.67 Mrps p50=36.25 p99=44.75 hrtt=21.85us | b4e/r= 0.21 exl=10.23 dss=0.011 | mixStl=166.9ns m58= 5.8 minGHz=3.89 OK
+RETRY(0) mc split_4_4 direct_wb H=4 get8: client rc=2: | mrv206_client tid=2 warmup ended with inflight=1 tx=1633299 rx=1633298 bad=0 proto_err=0 val_err=0
+mc split_4_4 direct_wb     H=4 get8   W=512 r=2 |  14.75 Mrps p50=34.15 p99=39.45 hrtt=23.25us | b4e/r= 7.91 exl=17.69 dss=0.024 | rxStl=114.0 txStl=116.2ns tx58= 5.2 minGHz=3.89 OK
+RETRY(0) mc split_4_4 direct_nc_u1q H=4 get8: client rc=2: | MRV206_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199969,"cpu_khz_start":3819354,"cp
+mc split_4_4 direct_nc_u1q H=4 get8   W=512 r=2 |  14.62 Mrps p50=34.35 p99=40.15 hrtt=22.95us | b4e/r= 0.80 exl=17.18 dss=0.021 | rxStl=113.2 txStl=176.5ns tx58= 4.8 minGHz=3.89 OK
+mc split_4_8 direct_wb     H=4 get8   W=512 r=2 |  14.51 Mrps p50=34.55 p99=41.75 hrtt=25.65us | b4e/r=38.87 exl=19.17 dss=0.026 | rxStl=120.6 txStl=137.1ns tx58= 6.7 minGHz=3.90 OK
+RETRY(0) mc split_4_8 direct_nc_u1q H=4 get8: client rc=2: | mrv206_client tid=0 warmup ended with inflight=1 tx=1807893 rx=1807892 bad=0 proto_err=0 val_err=0
+RETRY(1) mc split_4_8 direct_nc_u1q H=4 get8: client rc=2: | MRV206_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199950,"cpu_khz_start":3900000,"cp
+RETRY(2) mc split_4_8 direct_nc_u1q H=4 get8: client rc=2: | MRV206_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,0,1,2,3],"tsc_ghz":2.199948,"cpu_khz_start":3900003,"cp
+mc split_4_8 direct_nc_u1q H=4 get8   W=512 r=2 |  14.65 Mrps p50=34.15 p99=38.45 hrtt=22.75us | b4e/r=11.96 exl=17.26 dss=0.022 | rxStl=107.2 txStl=334.3ns tx58= 5.4 minGHz=3.90 OK
+mc split_8_8 direct_wb     H=8 get8   W=512 r=2 |  24.66 Mrps p50=20.45 p99=25.85 hrtt= 7.88us | b4e/r=12.68 exl=18.37 dss=0.037 | rxStl=111.5 txStl=144.5ns tx58= 5.6 minGHz=3.88 OK
+mc split_8_8 direct_wb     noBatch H=8 get8   W=512 r=2 |  17.35 Mrps p50=24.45 p99=41.15 hrtt=18.57us | b4e/r= 8.63 exl=19.49 dss=0.021 | rxStl=223.3 txStl=202.5ns tx58= 6.1 minGHz=3.89 OK
+RETRY(0) mc split_8_8 direct_nc_u1q H=8 get8: client rc=2: | mrv206_client tid=2 warmup ended with inflight=1 tx=2931421 rx=2931420 bad=0 proto_err=0 val_err=0
+RETRY(1) mc split_8_8 direct_nc_u1q H=8 get8: client rc=2: | MRV206_CLIENT_JSON {"verified":false,"threads":8,"rxqs":[0,1,2,3,4,5,6,7],"tsc_ghz":2.199952,"cpu_khz_start":3900000,"cp
+mc split_8_8 direct_nc_u1q H=8 get8   W=512 r=2 |  23.07 Mrps p50=21.95 p99=27.15 hrtt= 8.80us | b4e/r= 2.94 exl=17.81 dss=0.024 | rxStl=111.3 txStl=237.0ns tx58= 5.1 minGHz=3.88 OK
+mc split_8_8 direct_nc_u1q noBatch H=8 get8   W=512 r=2 |  21.23 Mrps p50=23.85 p99=28.35 hrtt=17.73us | b4e/r= 0.54 exl=18.42 dss=0.021 | rxStl=201.0 txStl=264.9ns tx58= 5.3 minGHz=3.89 OK

@@ -42,19 +42,18 @@ mod imp {
     use testbed::mmio::{has_movdir64b, movdir64b, sfence};
     use mrv195::{
         BAR4_CELL_STRIDE_DEFAULT, CTRL_BAR4_STRIDE, CTRL_CARD_ACK_GEN, CTRL_CARD_CORES,
-        CTRL_CREDIT_HYST, CTRL_HOST_READY_GEN, CTRL_RX_ZONE_IOVA, CellPoll, KV_GET, KV_NUM_KEYS,
-        KV_PUT, KV_SLOT_BYTES, KV_STATUS_ERR, KV_STATUS_MISS, KV_STATUS_OK, KV_TABLE_BUCKETS,
-        KV_TABLE_MASK, MAX_CARD_CORES, MAX_DRAIN, MAX_SEG_BYTES, OP_DMA, OP_NET, OP_PUSH,
-        RX_ZONE_BYTES, RpcCell, SDP_HDR_LEN, SDP_MBUF_BUF_SIZE, SDP_MTU, SDP_UDP_DST_PORT,
-        TX_POOL_BYTES, TX_POOL_SLOT_BYTES, TX_POOL_SLOTS, bar4_cell_offset, cksum_finish,
+        CTRL_CARD_TX_CORES, CTRL_CREDIT_HYST, CTRL_HOST_READY_GEN, CTRL_RX_ZONE_IOVA, CellPoll,
+        KV_GET, KV_NUM_KEYS, KV_PUT, KV_SLOT_BYTES, KV_STATUS_ERR, KV_STATUS_MISS, KV_STATUS_OK,
+        KV_TABLE_BUCKETS, KV_TABLE_MASK, MAX_CARD_LANES, MAX_DRAIN, MAX_SEG_BYTES, OP_DMA, OP_NET,
+        OP_PUSH, RX_ZONE_BYTES, RpcCell, SDP_HDR_LEN, SDP_MBUF_BUF_SIZE, SDP_MTU, SDP_UDP_DST_PORT,
+        TX_POOL_BYTES, TX_POOL_SLOT_BYTES, TX_POOL_SLOTS, bar4_cell_offset_k, cksum_finish,
         cksum_init, cksum_step, credit_line_offset, frag_cnt_for_bytes, kv_value_word,
-        large_rx_offset, mix_key_cells, pack_kv_meta, pack_meta, rx_ring_offset, splitmix64,
+        large_rx_offset, mix_key_cells, pack_kv_meta, pack_meta, rx_ring_offset_k, splitmix64,
         unpack_kv_meta, unpack_meta, val_words_for_cells,
     };
     use testbed::swap_macs;
 
-    const CTRL_CPU: usize = 44;
-
+    const CTRL_CPU: usize = 56;
     #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
     enum Mode {
         Sdp,
@@ -168,6 +167,8 @@ mod imp {
     struct KvStore {
         buckets: *mut KvBucket,
         slab: *mut u8,
+        slot_locks: Arc<Vec<AtomicU64>>,
+        shared_mt: bool,
         next_free_slot: u32,
         probes_total: u64,
     }
@@ -177,12 +178,11 @@ mod imp {
         const SLAB_BYTES: usize = KV_NUM_KEYS * KV_SLOT_BYTES;
         const TOTAL_BYTES: usize = Self::BUCKETS_BYTES + Self::SLAB_BYTES;
 
-        unsafe fn from_memzone(ptr: *mut u8) -> Self {
+        unsafe fn from_memzone(ptr: *mut u8, slot_locks: Arc<Vec<AtomicU64>>, shared_mt: bool) -> Self {
             let buckets = ptr.cast::<KvBucket>();
             let slab = unsafe { ptr.add(Self::BUCKETS_BYTES) };
-            KvStore { buckets, slab, next_free_slot: 0, probes_total: 0 }
+            KvStore { buckets, slab, slot_locks, shared_mt, next_free_slot: 0, probes_total: 0 }
         }
-
         fn populate(&mut self, profile: KvProfile) {
             unsafe {
                 std::ptr::write_bytes(self.buckets, 0, KV_TABLE_BUCKETS);
@@ -269,29 +269,80 @@ mod imp {
             let Some(b) = self.lookup(key) else {
                 return GetOutcome::Miss;
             };
+            let b_ptr = b as *const KvBucket;
             let slot = b.slot;
-            let vc = b.val_cells;
-            let ver = b.version;
+            let vc0 = b.val_cells;
+            let ver0 = b.version;
+            if !self.shared_mt {
+                let vc = vc0;
+                let ver = ver0;
+                let Some(mut ctx) = prepare(vc) else {
+                    return GetOutcome::PrepErr;
+                };
+                let cells = vc as usize;
+                let n_words = val_words_for_cells(cells);
+                let words = self.val_slice(slot, n_words);
+                let mut acc = cksum_init(key, ver, vc);
+                let w0 = words[0];
+                acc = cksum_step(acc, w0);
+                write_word(&mut ctx, 0, 6, w0);
+                let mut wi = 1usize;
+                for cell_i in 1..cells {
+                    for word_k in 1..7 {
+                        let w = words[wi];
+                        wi += 1;
+                        acc = cksum_step(acc, w);
+                        write_word(&mut ctx, cell_i, word_k, w);
+                    }
+                }
+                return GetOutcome::Hit { val_cells: vc, version: ver, cksum32: cksum_finish(acc), ctx };
+            }
+            // Multi-core lock-free seqlock GET on shared 32.5 MiB KV store (zero write bouncing, zero stack zeroing).
+            let lock = &self.slot_locks[slot as usize];
+            let mut tmp_uninit = std::mem::MaybeUninit::<[u64; mrv195::KV_MAX_VAL_WORDS]>::uninit();
+            let tmp_ptr = tmp_uninit.as_mut_ptr().cast::<u64>();
+            let (vc, ver, ck, n_words) = loop {
+                let s1 = lock.load(Ordering::Acquire);
+                if (s1 & 1) != 0 {
+                    std::hint::spin_loop();
+                    continue;
+                }
+                let vc = unsafe { std::ptr::read_volatile(&(*b_ptr).val_cells) };
+                let ver = unsafe { std::ptr::read_volatile(&(*b_ptr).version) };
+                let cells = vc as usize;
+                let nw = val_words_for_cells(cells);
+                if cells == 0 || nw > mrv195::KV_MAX_VAL_WORDS {
+                    std::hint::spin_loop();
+                    continue;
+                }
+                let p = unsafe { self.slab.add((slot as usize) * KV_SLOT_BYTES).cast::<u64>() };
+                let mut acc = cksum_init(key, ver, vc);
+                for wi in 0..nw {
+                    let w = unsafe { *p.add(wi) };
+                    unsafe { *tmp_ptr.add(wi) = w };
+                    acc = cksum_step(acc, w);
+                }
+                std::sync::atomic::fence(Ordering::Acquire);
+                if lock.load(Ordering::Relaxed) == s1 {
+                    break (vc, ver, cksum_finish(acc), nw);
+                }
+                std::hint::spin_loop();
+            };
             let Some(mut ctx) = prepare(vc) else {
                 return GetOutcome::PrepErr;
             };
+            write_word(&mut ctx, 0, 6, unsafe { *tmp_ptr });
             let cells = vc as usize;
-            let n_words = val_words_for_cells(cells);
-            let words = self.val_slice(slot, n_words);
-            let mut acc = cksum_init(key, ver, vc);
-            let w0 = words[0];
-            acc = cksum_step(acc, w0);
-            write_word(&mut ctx, 0, 6, w0);
             let mut wi = 1usize;
             for cell_i in 1..cells {
                 for word_k in 1..7 {
-                    let w = words[wi];
-                    wi += 1;
-                    acc = cksum_step(acc, w);
-                    write_word(&mut ctx, cell_i, word_k, w);
+                    if wi < n_words {
+                        write_word(&mut ctx, cell_i, word_k, unsafe { *tmp_ptr.add(wi) });
+                        wi += 1;
+                    }
                 }
             }
-            GetOutcome::Hit { val_cells: vc, version: ver, cksum32: cksum_finish(acc), ctx }
+            GetOutcome::Hit { val_cells: vc, version: ver, cksum32: ck, ctx }
         }
 
         /// Execute `PUT(key, cells, new_ver, hdr_cksum32)`: probes hash table, copies
@@ -306,17 +357,19 @@ mod imp {
             let Some(b) = self.lookup(key) else {
                 return (KV_STATUS_MISS, 1);
             };
+            let b_ptr = b as *mut KvBucket;
             let slot = b.slot;
-            let dst = self.val_slice_mut(slot, n_words);
+            let mut tmp_uninit = std::mem::MaybeUninit::<[u64; mrv195::KV_MAX_VAL_WORDS]>::uninit();
+            let tmp_ptr = tmp_uninit.as_mut_ptr().cast::<u64>();
             let mut acc = cksum_init(key, new_ver, cells);
             let w0 = read_word(0, 6);
-            dst[0] = w0;
+            unsafe { *tmp_ptr = w0 };
             acc = cksum_step(acc, w0);
             let mut wi = 1usize;
             for cell_i in 1..n_cells {
                 for word_k in 1..7 {
                     let w = read_word(cell_i, word_k);
-                    dst[wi] = w;
+                    unsafe { *tmp_ptr.add(wi) = w };
                     wi += 1;
                     acc = cksum_step(acc, w);
                 }
@@ -325,10 +378,36 @@ mod imp {
             if computed != hdr_cksum32 {
                 return (KV_STATUS_ERR, computed);
             }
-            let b2 = self.lookup(key).unwrap();
-            b2.val_cells = cells;
-            b2.version = new_ver;
-            b2.cksum32 = computed;
+            if !self.shared_mt {
+                let dst = self.val_slice_mut(slot, n_words);
+                let tmp_slice = unsafe { std::slice::from_raw_parts(tmp_ptr, n_words) };
+                dst.copy_from_slice(tmp_slice);
+                unsafe {
+                    (*b_ptr).val_cells = cells;
+                    (*b_ptr).version = new_ver;
+                    (*b_ptr).cksum32 = computed;
+                }
+                return (KV_STATUS_OK, computed);
+            }
+            // Acquire per-key seqlock (even -> odd) before mutating shared slab+metadata.
+            let lock = &self.slot_locks[slot as usize];
+            let s0 = loop {
+                let s = lock.load(Ordering::Relaxed);
+                if (s & 1) == 0 && lock.compare_exchange_weak(s, s + 1, Ordering::Acquire, Ordering::Relaxed).is_ok() {
+                    break s;
+                }
+                std::hint::spin_loop();
+            };
+            let p = unsafe { self.slab.add((slot as usize) * KV_SLOT_BYTES).cast::<u64>() };
+            for wi in 0..n_words {
+                unsafe { std::ptr::write_volatile(p.add(wi), *tmp_ptr.add(wi)) };
+            }
+            unsafe {
+                std::ptr::write_volatile(&mut (*b_ptr).val_cells, cells);
+                std::ptr::write_volatile(&mut (*b_ptr).version, new_ver);
+                std::ptr::write_volatile(&mut (*b_ptr).cksum32, computed);
+            }
+            lock.store(s0 + 2, Ordering::Release);
             (KV_STATUS_OK, computed)
         }
     }
@@ -1018,11 +1097,12 @@ mod imp {
         let cpu = unsafe { libc::sched_getcpu() };
         let socket = Port::socket_of(&eal, 0);
 
-        // Allocate 32.5 MiB KV store on NUMA-1 HugePages (zero page faults!)
+        // Allocate SINGLE shared 32.5 MiB KV store on NUMA-1 HugePages (fits in 60 MiB LLC for all H!)
         let kv_mz = Memzone::reserve_contiguous(&eal, "m195_kv_store", KvStore::TOTAL_BYTES, socket, 2 * 1024 * 1024)?;
-        let mut kv = unsafe { KvStore::from_memzone(kv_mz.as_ptr()) };
+        let kv_slot_locks = Arc::new((0..KV_NUM_KEYS).map(|_| AtomicU64::new(0)).collect::<Vec<_>>());
+        let shared_mt = args.host_cores > 1;
+        let mut kv = unsafe { KvStore::from_memzone(kv_mz.as_ptr(), Arc::clone(&kv_slot_locks), shared_mt) };
         kv.populate(args.kv_profile);
-
         // Retained 128 MiB TX pool on NUMA-1 HugePages for DirectPush large (>= 1 KiB) DMA replies
         let tx_pool = Memzone::reserve_contiguous(&eal, "m195_tx_pool", TX_POOL_BYTES, socket, 2 * 1024 * 1024)?;
         let tx_pool_ptr = tx_pool.as_ptr();
@@ -1058,15 +1138,18 @@ mod imp {
             Some(l) => Some(l.map_slot(&args.bar4)?),
             None => None,
         };
-        let mut n_card_cores: usize = args.sdp_queues as usize;
+        let mut n_rx_lanes: usize = args.sdp_queues as usize;
+        let mut n_tx_lanes: usize = args.sdp_queues as usize;
         let rx_zone = if args.mode == Mode::Direct {
             let rz = Memzone::reserve_contiguous(&eal, "m195_rx_zone", RX_ZONE_BYTES, socket, 8 * 1024 * 1024)?;
             unsafe { std::ptr::write_bytes(rz.as_ptr(), 0, RX_ZONE_BYTES) };
             let slot = bar4_slot.as_ref().unwrap();
             let cc = slot.read_u64(CTRL_CARD_CORES) as usize;
-            if cc >= 1 && cc <= MAX_CARD_CORES {
-                n_card_cores = cc;
+            if cc >= 1 && cc <= MAX_CARD_LANES {
+                n_rx_lanes = cc;
             }
+            let tc = slot.read_u64(CTRL_CARD_TX_CORES) as usize;
+            n_tx_lanes = if tc >= 1 && tc <= MAX_CARD_LANES { tc } else { n_rx_lanes };
             let run_gen = ((std::process::id() as u64) << 16) | (rdtsc_after_loads() & 0xffff) | 1;
             slot.write_u64(CTRL_RX_ZONE_IOVA, rz.iova());
             slot.write_u64(CTRL_CREDIT_HYST, args.credit_hyst.max(1));
@@ -1155,18 +1238,19 @@ mod imp {
                 }
             });
 
-            let host_cores = args.host_cores.max(1).min(n_card_cores.max(1));
+            let host_cores = args.host_cores.max(1).min(n_rx_lanes.min(n_tx_lanes).max(1));
             let bar4_base_usize = bar4_slot.as_ref().map_or(0usize, |s| s.as_ptr() as usize);
             let rx_zone_usize = rx_zone_ptr as usize;
             let tx_pool_usize = tx_pool_ptr as usize;
             println!(
-                "MRV195_HOST READY mode={:?} cpu={} host_cores={} kv_profile={:?} kv_bytes={} n_card_cores={} sdp_queues={} sdp_rx_desc={} numa={} pmu={}",
+                "MRV195_HOST READY mode={:?} cpu={} host_cores={} kv_profile={:?} kv_bytes={} n_rx_lanes={} n_tx_lanes={} sdp_queues={} sdp_rx_desc={} numa={} pmu={}",
                 args.mode,
                 cpu,
                 host_cores,
                 args.kv_profile,
                 KvStore::TOTAL_BYTES,
-                n_card_cores,
+                n_rx_lanes,
+                n_tx_lanes,
                 n_sdp_q,
                 rx_desc,
                 numa_str,
@@ -1183,6 +1267,8 @@ mod imp {
                               worker_cpu: usize,
                               c_start: usize,
                               c_end: usize,
+                              tx_start: usize,
+                              tx_end: usize,
                               mut my_qps: Vec<_>,
                               mut kv: KvStore|
              -> HostStats {
@@ -1193,6 +1279,13 @@ mod imp {
                         libc::CPU_SET(worker_cpu, &mut set);
                         libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set);
                     }
+                    // Spin briefly so schedutil ramps worker CPU cleanly to turbo before first run.
+                    let t_warm = Instant::now();
+                    let mut s_warm = worker_cpu as u64;
+                    while t_warm.elapsed() < Duration::from_millis(1200) {
+                        s_warm = app_work_step(s_warm);
+                    }
+                    std::hint::black_box(s_warm);
                 }
                 let rx_zone_ptr = rx_zone_usize as *mut u8;
                 let tx_pool_ptr = tx_pool_usize as *mut u8;
@@ -1206,17 +1299,18 @@ mod imp {
 
                 let mut handled_gen: u64 = 0;
                 let mut work_state = 0xdead_beef_cafe_babeu64;
-                let mut tx_slot_per_core = [0usize; MAX_CARD_CORES];
-                let tx_slots_per_core = (args.tx_pool_slots / n_card_cores.max(1)).clamp(256, TX_POOL_SLOTS / MAX_CARD_CORES);
+                let mut tx_slot_per_core = [0usize; MAX_CARD_LANES];
+                let tx_slots_per_core = (args.tx_pool_slots / n_tx_lanes.max(1)).clamp(128, TX_POOL_SLOTS / MAX_CARD_LANES);
                 let mut rx_burst = Burst::<MAX_DRAIN>::new();
                 let mut tx_burst = Burst::<MAX_DRAIN>::new();
 
-                let mut rx_seq = [1u64; MAX_CARD_CORES];
-                let mut bar_pos = [1u64; MAX_CARD_CORES];
-                let mut bar_consumed = [0u64; MAX_CARD_CORES];
+                let mut rx_seq = [1u64; MAX_CARD_LANES];
+                let mut bar_pos = [1u64; MAX_CARD_LANES];
+                let mut bar_consumed = [0u64; MAX_CARD_LANES];
                 let mut rr_core: usize = c_start;
+                let mut tx_rr: usize = tx_start;
                 let card_credit_cap = if args.credit_lines > 0 {
-                    (args.credit_lines / (n_card_cores as u64)).max(4)
+                    (args.credit_lines / (n_tx_lanes as u64)).max(4)
                 } else {
                     0
                 };
@@ -1245,15 +1339,8 @@ mod imp {
                             let cmd = word & 0xf;
                             let now = rdtsc_after_loads();
                             if cmd == 1 {
-                                let prof_opt = *coord.reset_profile.lock().unwrap();
-                                if let Some(prof) = prof_opt {
-                                    kv.populate(prof);
-                                }
                                 stats.reset(now);
                                 pmu_t0 = Instant::now();
-                                if worker_idx == 0 {
-                                    pmu_s0 = host_pmu.as_ref().map(|p| p.snapshot());
-                                }
                                 flt_base = read_minor_faults();
                                 probes_base = kv.probes_total;
                             } else {
@@ -1267,12 +1354,22 @@ mod imp {
                                     coord.worker_snaps.lock().unwrap().push(stats.clone());
                                 }
                                 coord.worker_done.fetch_add(1, Ordering::Release);
+                                while coord.done_gen.load(Ordering::Acquire) < g {
+                                    std::hint::spin_loop();
+                                }
                             } else {
                                 while coord.worker_done.load(Ordering::Acquire) < host_cores - 1 {
                                     std::hint::spin_loop();
                                 }
                                 if cmd == 1 {
-                                    *coord.reset_profile.lock().unwrap() = None;
+                                    if let Some(prof) = coord.reset_profile.lock().unwrap().take() {
+                                        kv.populate(prof);
+                                        for lk in kv.slot_locks.iter() {
+                                            lk.store(0, Ordering::Relaxed);
+                                        }
+                                        probes_base = kv.probes_total;
+                                    }
+                                    pmu_s0 = host_pmu.as_ref().map(|p| p.snapshot());
                                 } else {
                                     let wall_s = pmu_t0.elapsed().as_secs_f64();
                                     let mut merged = stats.clone();
@@ -1304,11 +1401,11 @@ mod imp {
                     Mode::Sdp => {
                         let mut got_any = false;
                         for qp in my_qps.iter_mut() {
+                            let t_busy0 = rdtsc();
                             let n = dpdk::QueuePair::rx(qp, &mut rx_burst);
                             if n == 0 {
                                 continue;
                             }
-                            let t_busy0 = rdtsc();
                             got_any = true;
                             rx_burst.drain_into(|pkt| {
                                 let flen = pkt.data().len();
@@ -1520,7 +1617,7 @@ mod imp {
                             for _ in c_start..c_end {
                                 let c = off_c;
                                 let rseq = rx_seq[c];
-                                let rx_ptr = unsafe { rx_zone_ptr.add(rx_ring_offset(c, rseq)) };
+                                let rx_ptr = unsafe { rx_zone_ptr.add(rx_ring_offset_k(c, rseq, n_rx_lanes)) };
                                 let cell = match unsafe { RpcCell::poll_seq_wc4(rx_ptr, rseq) } {
                                     CellPoll::Empty => {
                                         off_c += 1;
@@ -1566,6 +1663,13 @@ mod imp {
                                 let (_rseq_got, bytes_div64, _fi, _frag_cnt, op) = unpack_meta(cell.w[0]);
                                 let req_bytes = (bytes_div64 as usize) * 64;
 
+                                // Select exclusive SPSC TX BAR4 lane (1:1 if n_rx==n_tx, else round-robin within worker's TX lanes)
+                                let tx_c = if n_rx_lanes == n_tx_lanes {
+                                    c
+                                } else {
+                                    tx_rr
+                                };
+
                                 // Optional credit gate
                                 if card_credit_cap > 0 {
                                     let need_lines = if req_bytes < args.dma_threshold {
@@ -1573,15 +1677,15 @@ mod imp {
                                     } else {
                                         1
                                     };
-                                    let written = bar_pos[c] - 1;
-                                    if written.saturating_sub(bar_consumed[c]) + need_lines > card_credit_cap {
-                                        let cptr = unsafe { rx_zone_ptr.add(credit_line_offset(c)) };
+                                    let written = bar_pos[tx_c] - 1;
+                                    if written.saturating_sub(bar_consumed[tx_c]) + need_lines > card_credit_cap {
+                                        let cptr = unsafe { rx_zone_ptr.add(credit_line_offset(tx_c)) };
                                         if let Some(v) = unsafe { RpcCell::poll_credit(cptr) } {
-                                            if v > bar_consumed[c] {
-                                                bar_consumed[c] = v;
+                                            if v > bar_consumed[tx_c] {
+                                                bar_consumed[tx_c] = v;
                                             }
                                         }
-                                        if written.saturating_sub(bar_consumed[c]) + need_lines > card_credit_cap {
+                                        if written.saturating_sub(bar_consumed[tx_c]) + need_lines > card_credit_cap {
                                             blocked_credit = true;
                                             off_c += 1;
                                             if off_c == c_end {
@@ -1591,7 +1695,6 @@ mod imp {
                                         }
                                     }
                                 }
-
                                 // Decode KV request (from OP_PUSH inline cells or OP_DMA large staging)
                                 let (rpc_seq, client_tsc, kv_op, val_cells_req, key, version, hdr_ck, req_cells, large_src_opt) =
                                     if op == OP_PUSH {
@@ -1676,8 +1779,10 @@ mod imp {
                                 got += 1;
                                 found_any = true;
                                 rr_core = if c + 1 == c_end { c_start } else { c + 1 };
+                                if n_rx_lanes != n_tx_lanes {
+                                    tx_rr = if tx_rr + 1 == tx_end { tx_start } else { tx_rr + 1 };
+                                }
                                 stats.rx_rpcs += 1;
-
                                 // Execute identical KV operation & emit reply over DirectPush / DPI DMA
                                 if kv_op == KV_GET {
                                     stats.get_rpcs += 1;
@@ -1692,8 +1797,8 @@ mod imp {
                                             if resp_bytes < args.dma_threshold {
                                                 Some(DirectGetBuf::Push { w0_val: 0 })
                                             } else {
-                                                let pslot = c * tx_slots_per_core + (tx_slot_per_core[c] % tx_slots_per_core);
-                                                tx_slot_per_core[c] = tx_slot_per_core[c].wrapping_add(1);
+                                                let pslot = tx_c * tx_slots_per_core + (tx_slot_per_core[tx_c] % tx_slots_per_core);
+                                                tx_slot_per_core[tx_c] = tx_slot_per_core[tx_c].wrapping_add(1);
                                                 Some(DirectGetBuf::Dma { pslot, resp_bytes })
                                             }
                                         },
@@ -1716,12 +1821,12 @@ mod imp {
                                             DirectGetBuf::Push { w0_val } => {
                                                 let cells = vc as usize;
                                                 for k in 1..cells {
-                                                    let my_pos = bar_pos[c] + k as u64;
+                                                    let my_pos = bar_pos[tx_c] + k as u64;
                                                     let m = pack_meta(my_pos, vc as u16, 0, 1, OP_PUSH);
                                                     out_cells[k].w[0] = m;
                                                     out_cells[k].w[7] = m;
                                                 }
-                                                let m0 = pack_meta(bar_pos[c], vc as u16, 0, 1, OP_PUSH);
+                                                let m0 = pack_meta(bar_pos[tx_c], vc as u16, 0, 1, OP_PUSH);
                                                 out_cells[0] = RpcCell {
                                                     w: [
                                                         m0,
@@ -1735,15 +1840,15 @@ mod imp {
                                                     ],
                                                 };
                                                 for k in 0..cells {
-                                                    let my_pos = bar_pos[c] + k as u64;
+                                                    let my_pos = bar_pos[tx_c] + k as u64;
                                                     unsafe {
                                                         movdir64b(
-                                                            bar_base.add(bar4_cell_offset(c, my_pos, args.bar4_stride)),
+                                                            bar_base.add(bar4_cell_offset_k(tx_c, my_pos, args.bar4_stride, n_tx_lanes)),
                                                             &out_cells[k],
                                                         );
                                                     }
                                                 }
-                                                bar_pos[c] += cells as u64;
+                                                bar_pos[tx_c] += cells as u64;
                                                 stats.bar4_lines_written += cells as u64;
                                                 stats.tx_rpcs += 1;
                                                 stats.small_out += 1;
@@ -1762,8 +1867,8 @@ mod imp {
                                                     ver,
                                                     ck,
                                                 );
-                                                let my_pos = bar_pos[c];
-                                                bar_pos[c] += 1;
+                                                let my_pos = bar_pos[tx_c];
+                                                bar_pos[tx_c] += 1;
                                                 let rfrag = frag_cnt_for_bytes(resp_bytes);
                                                 let m = pack_meta(my_pos, vc as u16, 0, rfrag, OP_DMA);
                                                 pending_dma_descs[n_dma_descs] = RpcCell {
@@ -1779,7 +1884,7 @@ mod imp {
                                                     ],
                                                 };
                                                 pending_dma_pos[n_dma_descs] = my_pos;
-                                                pending_dma_core[n_dma_descs] = c;
+                                                pending_dma_core[n_dma_descs] = tx_c;
                                                 n_dma_descs += 1;
                                                 stats.bar4_lines_written += 1;
                                                 stats.tx_rpcs += 1;
@@ -1788,8 +1893,8 @@ mod imp {
                                         },
                                         GetOutcome::Miss => {
                                             stats.kv_misses += 1;
-                                            let my_pos = bar_pos[c];
-                                            bar_pos[c] += 1;
+                                            let my_pos = bar_pos[tx_c];
+                                            bar_pos[tx_c] += 1;
                                             let m0 = pack_meta(my_pos, 1, 0, 1, OP_PUSH);
                                             let ack = RpcCell {
                                                 w: [
@@ -1805,7 +1910,7 @@ mod imp {
                                             };
                                             unsafe {
                                                 movdir64b(
-                                                    bar_base.add(bar4_cell_offset(c, my_pos, args.bar4_stride)),
+                                                    bar_base.add(bar4_cell_offset_k(tx_c, my_pos, args.bar4_stride, n_tx_lanes)),
                                                     &ack,
                                                 );
                                             }
@@ -1836,8 +1941,8 @@ mod imp {
                                         stats.kv_misses += 1;
                                     }
                                     // Emit 64 B KV_OK ACK directly via MOVDIR64B OP_PUSH
-                                    let my_pos = bar_pos[c];
-                                    bar_pos[c] += 1;
+                                    let my_pos = bar_pos[tx_c];
+                                    bar_pos[tx_c] += 1;
                                     let m0 = pack_meta(my_pos, 1, 0, 1, OP_PUSH);
                                     let ack = RpcCell {
                                         w: [
@@ -1852,7 +1957,7 @@ mod imp {
                                         ],
                                     };
                                     unsafe {
-                                        movdir64b(bar_base.add(bar4_cell_offset(c, my_pos, args.bar4_stride)), &ack);
+                                        movdir64b(bar_base.add(bar4_cell_offset_k(tx_c, my_pos, args.bar4_stride, n_tx_lanes)), &ack);
                                     }
                                     stats.bar4_lines_written += 1;
                                     stats.tx_rpcs += 1;
@@ -1873,7 +1978,7 @@ mod imp {
                                 let c = pending_dma_core[i];
                                 unsafe {
                                     movdir64b(
-                                        bar_base.add(bar4_cell_offset(c, pending_dma_pos[i], args.bar4_stride)),
+                                        bar_base.add(bar4_cell_offset_k(c, pending_dma_pos[i], args.bar4_stride, n_tx_lanes)),
                                         &pending_dma_descs[i],
                                     );
                                 }
@@ -1900,37 +2005,37 @@ mod imp {
                 stats
             };
 
-            let mut extra_kv_mzs = Vec::new();
-            for h in 1..host_cores {
-                let mz = Memzone::reserve_contiguous(
-                    &eal,
-                    &format!("m195_kv_w{h}"),
-                    KvStore::TOTAL_BYTES,
-                    socket,
-                    2 * 1024 * 1024,
-                )?;
-                extra_kv_mzs.push(mz);
-            }
-            let lanes_per_worker = (n_card_cores / host_cores).max(1);
+            let kv_mz_ptr_usize = kv_mz.as_ptr() as usize;
+            let rx_per_worker = (n_rx_lanes / host_cores).max(1);
+            let tx_per_worker = (n_tx_lanes / host_cores).max(1);
             let mut qps_iter = qps_per_worker.into_iter();
             let qps0 = qps_iter.next().unwrap();
             let mut stats = std::thread::scope(|wscope| {
                 let mut handles = Vec::new();
-                for ((h, qps_h), mz_h) in qps_iter.enumerate().zip(extra_kv_mzs.iter()) {
+                for (h, qps_h) in qps_iter.enumerate() {
                     let worker_idx = h + 1;
                     let worker_cpu = (cpu as usize) + worker_idx;
-                    let c_start = worker_idx * lanes_per_worker;
-                    let c_end = ((worker_idx + 1) * lanes_per_worker).min(n_card_cores);
-                    let prof = args.kv_profile;
-                    let kv_ptr = mz_h.as_ptr() as usize;
+                    let c_start = worker_idx * rx_per_worker;
+                    let c_end = ((worker_idx + 1) * rx_per_worker).min(n_rx_lanes);
+                    let tx_start = worker_idx * tx_per_worker;
+                    let tx_end = ((worker_idx + 1) * tx_per_worker).min(n_tx_lanes);
+                    let locks_h = Arc::clone(&kv_slot_locks);
                     let rw = &run_worker;
                     handles.push(wscope.spawn(move || {
-                        let mut kv_h = unsafe { KvStore::from_memzone(kv_ptr as *mut u8) };
-                        kv_h.populate(prof);
-                        rw(worker_idx, worker_cpu, c_start, c_end, qps_h, kv_h)
+                        let kv_h = unsafe { KvStore::from_memzone(kv_mz_ptr_usize as *mut u8, locks_h, shared_mt) };
+                        rw(worker_idx, worker_cpu, c_start, c_end, tx_start, tx_end, qps_h, kv_h)
                     }));
                 }
-                let st = run_worker(0, cpu as usize, 0, lanes_per_worker.min(n_card_cores), qps0, kv);
+                let st = run_worker(
+                    0,
+                    cpu as usize,
+                    0,
+                    rx_per_worker.min(n_rx_lanes),
+                    0,
+                    tx_per_worker.min(n_tx_lanes),
+                    qps0,
+                    kv,
+                );
                 for h in handles {
                     let _ = h.join();
                 }
