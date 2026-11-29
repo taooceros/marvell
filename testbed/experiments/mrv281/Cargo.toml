@@ -1,0 +1,16 @@
+[package]
+name = "mrv281"
+description = "MRV-281: Faithful Enso 7.3.3 Unmodified Upstream MICA2 (tiny 8B+8B + small 16B+64B + Poisson p99 knee) 100GbE E2E"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv279 = { path = "../mrv279" }
