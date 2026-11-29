@@ -1,0 +1,16 @@
+[package]
+name = "mrv278"
+description = "MRV-278: Dual-host 100GbE E2E (KvStore + Memcached 1.6.45) with MRV-275 scalar u8 / in-place NC strb + SG2/vec4 zero-copy BAR4 TX and fc_mem credit gating"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv206 = { path = "../mrv206" }

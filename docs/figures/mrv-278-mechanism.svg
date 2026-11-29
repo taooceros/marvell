@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 410" width="1000" height="410">
+  <defs>
+    <style>
+      text { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #0f172a; }
+      .col { font-size: 13px; font-weight: 700; fill: #64748b; text-anchor: middle; letter-spacing: 0.4px; }
+      .tag-old { font-size: 14px; font-weight: 700; fill: #475569; }
+      .tag-new { font-size: 14px; font-weight: 700; fill: #1d4ed8; }
+      .box-t { font-size: 13px; font-weight: 700; text-anchor: middle; fill: #0f172a; }
+      .box-s { font-size: 11.5px; text-anchor: middle; fill: #475569; }
+      .box-t-hi { font-size: 13px; font-weight: 700; text-anchor: middle; fill: #1e3a8a; }
+      .box-s-hi { font-size: 11.5px; text-anchor: middle; fill: #1d4ed8; }
+      .lbl-hi { font-size: 11.5px; font-weight: 700; text-anchor: middle; fill: #1d4ed8; }
+      .num-old { font-size: 20px; font-weight: 700; text-anchor: middle; fill: #475569; }
+      .num-new { font-size: 24px; font-weight: 800; text-anchor: middle; fill: #1d4ed8; }
+      .num-sub { font-size: 11.5px; text-anchor: middle; fill: #64748b; }
+      .num-sub-hi { font-size: 12px; font-weight: 700; text-anchor: middle; fill: #1e40af; }
+    </style>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+
+  <rect width="1000" height="410" fill="#ffffff"/>
+
+  <!-- Column headers -->
+  <text x="122" y="30" class="col">Saturn (x86_64)</text>
+  <text x="342" y="30" class="col">BAR4 (MT_NORMAL_NC)</text>
+  <text x="626" y="30" class="col">CN106 Core + NIX0</text>
+  <text x="896" y="30" class="col">4mixed 实测</text>
+
+  <!-- Subtle column guides -->
+  <line x1="230" y1="42" x2="230" y2="386" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="452" y1="42" x2="452" y2="386" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="798" y1="42" x2="798" y2="386" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4"/>
+
+  <!-- ==================== TRACK 1: MRV-274 nc_mrv272 (Grey) ==================== -->
+  <text x="32" y="66" class="tag-old">MRV-274  nc_mrv272</text>
+
+  <rect x="32" y="80" width="180" height="68" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="122" y="109" class="box-t">MOVDIR64B</text>
+  <text x="122" y="129" class="box-s">纯 Payload 单元</text>
+
+  <line x1="212" y1="114" x2="252" y2="114" stroke="#64748b" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="258" y="80" width="168" height="68" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="342" y="109" class="box-t">BAR4 环</text>
+  <text x="342" y="129" class="box-s">KV 1/4 行 · MC 1 行</text>
+
+  <line x1="426" y1="114" x2="466" y2="114" stroke="#64748b" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="472" y="80" width="162" height="68" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="553" y="107" class="box-t">整包 NC 读 + CRC</text>
+  <text x="553" y="128" class="box-s">拷贝至 L2 热环</text>
+
+  <line x1="634" y1="114" x2="668" y2="114" stroke="#64748b" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="674" y="80" width="108" height="68" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="728" y="109" class="box-t">NIX0</text>
+  <text x="728" y="129" class="box-s">LMT-Hybrid</text>
+
+  <rect x="814" y="80" width="164" height="68" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="896" y="112" class="num-old">26.21 Mrps</text>
+  <text x="896" y="134" class="num-sub">get256 18.44 Mrps</text>
+
+  <!-- Divider -->
+  <line x1="32" y1="176" x2="978" y2="176" stroke="#cbd5e1" stroke-width="1"/>
+
+  <!-- ==================== TRACK 2: MRV-278 MRV-275 ZC SG2 (Accent Blue) ==================== -->
+  <text x="32" y="206" class="tag-new">MRV-278  MRV-275 零拷贝 SG2</text>
+
+  <rect x="32" y="224" width="180" height="106" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="122" y="256" class="box-t-hi">pclmulqdq ICRC</text>
+  <text x="122" y="278" class="box-s-hi">+ MOVDIR64B</text>
+  <text x="122" y="302" class="box-s">批尾 SFENCE（仅多行）</text>
+
+  <line x1="212" y1="277" x2="252" y2="277" stroke="#1d4ed8" stroke-width="2.4" marker-end="url(#arr-b)"/>
+
+  <rect x="258" y="224" width="168" height="106" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="342" y="254" class="box-t-hi">线速就绪帧</text>
+  <text x="342" y="276" class="box-s-hi">Payload + ICRC</text>
+  <text x="342" y="300" class="box-s">KV 2/5 行 · MC 1 行</text>
+
+  <!-- Fork 1 (Upper): Thin control path to CN106 Core -->
+  <path d="M 426 252 L 466 252" fill="none" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-b)"/>
+  <text x="446" y="242" class="lbl-hi">8 B</text>
+
+  <rect x="472" y="220" width="162" height="66" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.6"/>
+  <text x="553" y="247" class="box-t-hi">标量 u8 / NC strb</text>
+  <text x="553" y="268" class="box-s-hi">fc_mem 门控 · 0 拷贝</text>
+
+  <path d="M 634 253 L 668 253" fill="none" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-b)"/>
+
+  <!-- Fork 2 (Lower): Bold zero-copy data bypass direct from BAR4 to NIX0 (horizontal entry) -->
+  <path d="M 426 312 L 626 312 C 642 312 642 292 652 292 L 668 292" fill="none" stroke="#1d4ed8" stroke-width="3.0" marker-end="url(#arr-b)"/>
+  <rect x="474" y="324" width="158" height="24" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1"/>
+  <text x="553" y="340" class="lbl-hi">NIX0 直读 BAR4 (df=1)</text>
+
+  <rect x="674" y="224" width="108" height="106" rx="10" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.6"/>
+  <text x="728" y="256" class="box-t" style="fill:#ffffff">NIX0 SG2</text>
+  <text x="728" y="278" class="box-s" style="fill:#dbeafe">62 B 常驻头</text>
+  <text x="728" y="300" class="box-s" style="fill:#dbeafe">+ BAR4 IOVA</text>
+
+  <!-- Right Key Metric Card -->
+  <rect x="814" y="224" width="164" height="106" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2.0"/>
+  <text x="896" y="260" class="num-new">31.28 Mrps</text>
+  <text x="896" y="285" class="num-sub-hi">+19.3% · 超 WB +5.0%</text>
+  <text x="896" y="311" class="num-sub">get256 22.46 (+21.8%)</text>
+</svg>
