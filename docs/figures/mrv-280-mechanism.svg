@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 350" width="980" height="350">
+  <defs>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0f766e"/>
+    </marker>
+    <style>
+      .t { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #0f172a; }
+      .sub { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #475569; }
+      .muted { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #64748b; }
+      .acc { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #0f766e; }
+      .wh { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #ffffff; }
+    </style>
+  </defs>
+
+  <!-- White background -->
+  <rect width="980" height="350" fill="#ffffff"/>
+
+  <!-- Column headers -->
+  <text x="150" y="34" text-anchor="middle" font-size="13" font-weight="600" class="sub">CN106 RX</text>
+  <text x="355" y="34" text-anchor="middle" font-size="13" font-weight="600" class="sub">Host Maglev</text>
+  <text x="562" y="34" text-anchor="middle" font-size="13" font-weight="700" class="acc">1×64B BAR4 零拷贝槽</text>
+  <text x="772" y="34" text-anchor="middle" font-size="13" font-weight="700" class="acc">CN106 专职 TX</text>
+
+  <!-- 100GbE RX input -->
+  <text x="42" y="168" text-anchor="middle" font-size="13" font-weight="700" class="muted">100GbE</text>
+  <text x="42" y="187" text-anchor="middle" font-size="11.5" class="sub">52 B 帧</text>
+  <line x1="74" y1="172" x2="100" y2="172" stroke="#64748b" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <!-- 8x RX Cores box -->
+  <rect x="106" y="74" width="88" height="196" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>
+  <rect x="118" y="90" width="64" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <rect x="118" y="120" width="64" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="150" y="165" text-anchor="middle" font-size="15" font-weight="700" class="muted">⋮</text>
+  <rect x="118" y="178" width="64" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="150" y="232" text-anchor="middle" font-size="14.5" font-weight="700" class="t">8× RX 核</text>
+  <text x="150" y="252" text-anchor="middle" font-size="11" class="sub">bulk-free</text>
+
+  <!-- RX -> Host arrow -->
+  <line x1="194" y1="172" x2="252" y2="172" stroke="#64748b" stroke-width="2" marker-end="url(#arr-g)"/>
+  <text x="223" y="158" text-anchor="middle" font-size="11" font-weight="600" class="sub">PEM0 WC</text>
+  <text x="223" y="191" text-anchor="middle" font-size="11" class="muted">1×64B</text>
+
+  <!-- Host Stateful Maglev box -->
+  <rect x="258" y="58" width="194" height="228" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>
+  <text x="355" y="83" text-anchor="middle" font-size="14" font-weight="700" class="t">H = 1..8 主机核</text>
+
+  <!-- Cached L1d box -->
+  <rect x="274" y="98" width="162" height="44" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+  <text x="355" y="116" text-anchor="middle" font-size="12" font-weight="700" class="t">8 KiB L1d · 4-way 流表</text>
+  <text x="355" y="133" text-anchor="middle" font-size="11" class="sub">Cached 100% 命中</text>
+
+  <!-- SYN Flood L2 LUT box -->
+  <rect x="274" y="152" width="162" height="44" rx="6" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
+  <text x="355" y="170" text-anchor="middle" font-size="12" font-weight="700" class="t">128 KiB L2 · M=65,537</text>
+  <text x="355" y="187" text-anchor="middle" font-size="11" class="sub">SYN 99.9% 穿透 + FIFO</text>
+
+  <!-- Rewrite + ICRC pill -->
+  <rect x="274" y="208" width="162" height="40" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="355" y="225" text-anchor="middle" font-size="11.5" font-weight="700" class="t">MAC / IP / RFC 1624 改写</text>
+  <text x="355" y="241" text-anchor="middle" font-size="11" class="sub">pclmulqdq ICRC</text>
+
+  <text x="355" y="274" text-anchor="middle" font-size="11" class="muted">jhash 5-tuple</text>
+
+  <!-- Host -> BAR4 arrow -->
+  <line x1="452" y1="172" x2="484" y2="172" stroke="#0f766e" stroke-width="2.4" marker-end="url(#arr-t)"/>
+
+  <!-- Single-Line 1x64B BAR4 Cell (accent) -->
+  <rect x="490" y="96" width="144" height="152" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+  <text x="562" y="120" text-anchor="middle" font-size="12.5" font-weight="700" class="acc">MOVDIR64B</text>
+  <text x="562" y="137" text-anchor="middle" font-size="11" class="sub">1×64B · 0 SFENCE</text>
+
+  <!-- 64 B cell byte layout bar -->
+  <rect x="502" y="150" width="70" height="32" rx="3" fill="#ffffff" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="537" y="170" text-anchor="middle" font-size="11" font-weight="700" class="t">52B 帧</text>
+  <rect x="572" y="150" width="24" height="32" rx="2" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="584" y="170" text-anchor="middle" font-size="9.5" font-weight="700" class="acc">4B</text>
+  <rect x="596" y="150" width="26" height="32" rx="3" fill="#0f766e" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="609" y="170" text-anchor="middle" font-size="9.5" font-weight="700" class="wh">8B</text>
+
+  <text x="537" y="198" text-anchor="middle" font-size="10" class="sub">改写帧</text>
+  <text x="584" y="198" text-anchor="middle" font-size="10" class="acc">ICRC</text>
+  <text x="609" y="198" text-anchor="middle" font-size="10" class="acc">tail</text>
+
+  <text x="562" y="232" text-anchor="middle" font-size="11" font-weight="700" class="acc">8× SPSC · 0 写回</text>
+
+  <!-- BAR4 -> TX arrow -->
+  <line x1="634" y1="172" x2="668" y2="172" stroke="#0f766e" stroke-width="2.6" marker-end="url(#arr-t)"/>
+
+  <!-- ACCENT FOCAL BOX: 1x / 2x Dedicated TX -->
+  <rect x="674" y="68" width="196" height="208" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.6"/>
+  <rect x="692" y="84" width="160" height="30" rx="6" fill="#0f766e"/>
+  <text x="772" y="104" text-anchor="middle" font-size="14" font-weight="700" class="wh">1× / 2× 专职 TX 核</text>
+
+  <text x="772" y="155" text-anchor="middle" font-size="30" font-weight="800" class="acc">45.5 Mpps</text>
+  <text x="772" y="180" text-anchor="middle" font-size="13" font-weight="700" class="t">1-TX · 43 cyc · 0 strb</text>
+
+  <rect x="690" y="198" width="164" height="58" rx="6" fill="#ffffff" stroke="#0f766e" stroke-width="1.3"/>
+  <text x="772" y="220" text-anchor="middle" font-size="14.5" font-weight="800" class="acc">2-TX: 72.5 Mpps</text>
+  <text x="772" y="242" text-anchor="middle" font-size="11.5" font-weight="700" class="sub">82.3 Gbps · W=1 4.65 µs</text>
+
+  <!-- 100GbE TX output -->
+  <line x1="870" y1="172" x2="902" y2="172" stroke="#0f766e" stroke-width="2.6" marker-end="url(#arr-t)"/>
+  <text x="940" y="168" text-anchor="middle" font-size="13" font-weight="700" class="acc">100GbE</text>
+  <text x="940" y="187" text-anchor="middle" font-size="11.5" class="sub">NIX0 SG2</text>
+
+  <!-- Bottom alignment axis -->
+  <text x="150" y="314" text-anchor="middle" font-size="11.5" class="sub">N_rx = 8</text>
+  <text x="355" y="314" text-anchor="middle" font-size="11.5" class="sub">DDIO 100%</text>
+  <text x="562" y="314" text-anchor="middle" font-size="11.5" font-weight="700" class="acc">MT_NORMAL_NC</text>
+  <text x="772" y="314" text-anchor="middle" font-size="11.5" font-weight="700" class="acc">N_tx = 1 / 2</text>
+</svg>

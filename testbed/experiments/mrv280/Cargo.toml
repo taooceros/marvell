@@ -1,0 +1,16 @@
+[package]
+name = "mrv280"
+description = "MRV-280: Faithful Enso 7.3.1 Stateful Maglev L4 LB (Cached 16-flow + SYN Flood) 100GbE E2E"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv279 = { path = "../mrv279" }
