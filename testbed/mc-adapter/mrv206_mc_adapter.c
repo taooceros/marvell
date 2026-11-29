@@ -17,9 +17,9 @@
 #include <sys/eventfd.h>
 #include <sys/mman.h>
 #include "mrv206_mc_adapter.h"
-#define MRV206_MAX_THREADS 8
+#define MRV206_MAX_THREADS 16
 static conn *g_mc_conns[MRV206_MAX_THREADS] = {0};
-static int g_dummy_efds[MRV206_MAX_THREADS] = {-1,-1,-1,-1,-1,-1,-1,-1};
+static int g_dummy_efds[MRV206_MAX_THREADS] = {-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
 static int g_mc_nthreads = 0;
 static int g_mc_inited = 0;
 static int g_lru_maint_started = 0;

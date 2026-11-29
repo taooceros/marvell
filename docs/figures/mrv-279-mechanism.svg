@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="960" height="340">
+  <defs>
+    <style>
+      .t { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #0f172a; }
+      .muted { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #475569; }
+      .sub { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #64748b; }
+      .acc { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #0f766e; }
+    </style>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-t" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0f766e"/>
+    </marker>
+  </defs>
+
+  <!-- White background -->
+  <rect width="960" height="340" fill="#ffffff"/>
+
+  <!-- Subtle column header pills -->
+  <text x="165" y="34" text-anchor="middle" font-size="13" font-weight="600" class="sub">CN106 RX</text>
+  <text x="380" y="34" text-anchor="middle" font-size="13" font-weight="600" class="sub">Host</text>
+  <text x="530" y="34" text-anchor="middle" font-size="13" font-weight="600" class="sub">BAR4 子环</text>
+  <text x="735" y="34" text-anchor="middle" font-size="13" font-weight="700" class="acc">CN106 专职 TX</text>
+
+  <!-- 100GbE RX input -->
+  <text x="46" y="166" text-anchor="middle" font-size="13" font-weight="700" class="muted">100GbE</text>
+  <text x="46" y="185" text-anchor="middle" font-size="11.5" class="sub">T = 16</text>
+  <line x1="80" y1="170" x2="108" y2="170" stroke="#64748b" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <!-- 8x RX Cores box -->
+  <rect x="114" y="68" width="102" height="204" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>
+  <rect x="126" y="82" width="78" height="24" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <rect x="126" y="114" width="78" height="24" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <rect x="126" y="146" width="78" height="24" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="165" y="191" text-anchor="middle" font-size="15" font-weight="700" class="muted">⋮</text>
+  <rect x="126" y="202" width="78" height="24" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="165" y="253" text-anchor="middle" font-size="15" font-weight="700" class="t">8× RX 核</text>
+
+  <!-- Fan-out RX -> Host -->
+  <g stroke="#94a3b8" stroke-width="1.5" fill="none">
+    <path d="M 216 94 L 314 82" marker-end="url(#arr-g)"/>
+    <path d="M 216 126 L 314 111" marker-end="url(#arr-g)"/>
+    <path d="M 216 126 L 314 141" marker-end="url(#arr-g)"/>
+    <path d="M 216 158 L 314 171" marker-end="url(#arr-g)"/>
+    <path d="M 216 214 L 314 221" marker-end="url(#arr-g)"/>
+  </g>
+  <text x="266" y="302" text-anchor="middle" font-size="12" class="sub">PEM0 WC</text>
+
+  <!-- 8 / 16 Host Cores box -->
+  <rect x="320" y="56" width="120" height="228" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>
+  <rect x="334" y="70" width="92" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <rect x="334" y="100" width="92" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <rect x="334" y="130" width="92" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <rect x="334" y="160" width="92" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="380" y="201" text-anchor="middle" font-size="15" font-weight="700" class="muted">⋮</text>
+  <rect x="334" y="210" width="92" height="22" rx="4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+  <text x="380" y="256" text-anchor="middle" font-size="15" font-weight="700" class="t">H = 8 / 16 核</text>
+  <text x="380" y="274" text-anchor="middle" font-size="11.5" class="sub">KV / Memcached</text>
+
+  <!-- Lock-free multi-lane BAR4 fan-in (8 or 16 SPSC sub-rings) -->
+  <g stroke="#0f766e" stroke-opacity="0.55" stroke-width="1.6" fill="none">
+    <path d="M 440 81 C 512 81, 534 170, 594 170"/>
+    <path d="M 440 111 C 512 111, 534 170, 594 170"/>
+    <path d="M 440 141 C 512 141, 534 170, 594 170"/>
+    <path d="M 440 171 C 512 171, 534 170, 594 170"/>
+    <path d="M 440 221 C 512 221, 534 170, 594 170"/>
+  </g>
+  <!-- Single crisp converging arrowhead into TX core -->
+  <line x1="590" y1="170" x2="626" y2="170" stroke="#0f766e" stroke-width="2.6" marker-end="url(#arr-t)"/>
+
+  <!-- Compact BAR4 lane tags -->
+  <rect x="478" y="246" width="106" height="44" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="531" y="264" text-anchor="middle" font-size="12" font-weight="700" class="t">8 / 16 条 SPSC</text>
+  <text x="531" y="281" text-anchor="middle" font-size="11" class="sub">无锁轮询扇入</text>
+
+  <!-- ACCENT FOCAL BOX: 1x Dedicated CN106 TX Core -->
+  <rect x="632" y="76" width="206" height="188" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.6"/>
+  <rect x="650" y="92" width="170" height="30" rx="6" fill="#0f766e"/>
+  <text x="735" y="112" text-anchor="middle" font-size="14.5" font-weight="700" fill="#ffffff" font-family="DejaVu Sans, Droid Sans Fallback, sans-serif">1× 专职 TX 核</text>
+
+  <!-- Large focal throughput numbers -->
+  <text x="735" y="164" text-anchor="middle" font-size="30" font-weight="800" class="acc">43.1 Mrps</text>
+  <text x="735" y="191" text-anchor="middle" font-size="14" font-weight="700" class="t">~23 ns / RPC · 0 拷贝</text>
+
+  <!-- Speedup pills inside focal box -->
+  <rect x="646" y="207" width="178" height="42" rx="6" fill="#ffffff" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="735" y="224" text-anchor="middle" font-size="11.8" font-weight="700" class="acc">KV 42.65M (2.31× NC)</text>
+  <text x="735" y="242" text-anchor="middle" font-size="11.8" font-weight="700" class="acc">MC 43.05M (2.70× NC)</text>
+
+  <!-- 100GbE TX output -->
+  <line x1="838" y1="170" x2="876" y2="170" stroke="#0f766e" stroke-width="2.6" marker-end="url(#arr-t)"/>
+  <text x="916" y="166" text-anchor="middle" font-size="13" font-weight="700" class="acc">100GbE</text>
+  <text x="916" y="185" text-anchor="middle" font-size="11.5" class="sub">NIX0 SG2</text>
+
+  <!-- Compact bottom alignment axis (minimal parameter badges only) -->
+  <text x="165" y="302" text-anchor="middle" font-size="11.5" class="sub">N_rx = 8</text>
+  <text x="380" y="302" text-anchor="middle" font-size="11.5" class="sub">MOVDIR64B</text>
+  <text x="735" y="302" text-anchor="middle" font-size="12" font-weight="700" class="acc">N_tx = 1 · 专职满载</text>
+</svg>

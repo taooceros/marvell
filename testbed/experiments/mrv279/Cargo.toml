@@ -1,0 +1,16 @@
+[package]
+name = "mrv279"
+description = "MRV-279: Decoupled (N_rx, H, N_tx) 100GbE E2E (strict single-flow split_1_1 + saturated 1/2-TX split_8_1/8_2 on KvStore and H=16 Memcached)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv206 = { path = "../mrv206" }
