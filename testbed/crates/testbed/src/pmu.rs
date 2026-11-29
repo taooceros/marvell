@@ -10,6 +10,9 @@ use std::path::Path;
 pub const PERF_FORMAT_TOTAL_TIME_ENABLED: u64 = 1 << 0;
 pub const PERF_FORMAT_TOTAL_TIME_RUNNING: u64 = 1 << 1;
 pub const PERF_FLAG_FD_CLOEXEC: u64 = 1 << 3;
+pub const PERF_ATTR_FLAG_DISABLED: u64 = 1 << 0;
+pub const PERF_EVENT_IOC_ENABLE: libc::c_ulong = 0x2400;
+pub const PERF_EVENT_IOC_DISABLE: libc::c_ulong = 0x2401;
 
 /// Linux `struct perf_event_attr` prefix (ABI v8, 128 bytes).
 #[repr(C)]
@@ -140,9 +143,27 @@ impl PerfCounter {
     }
 
     /// Convenience helper for an uncore or raw PMU event on a fixed CPU (`pid = -1`).
+    /// Opens with `disabled = 1` then enables via `PERF_EVENT_IOC_ENABLE` because
+    /// CN10K `marvell_cn10k_tad_pmu` rejects `perf_event_open` unless `attr.disabled == 1`.
     pub fn open_cpu_raw(pmu_type: u32, config: u64, config1: u64, cpu: i32) -> io::Result<Self> {
-        let attr = PerfEventAttr { type_: pmu_type, config, config1, ..PerfEventAttr::default() };
-        Self::open(&attr, -1, cpu, -1)
+        let attr = PerfEventAttr {
+            type_: pmu_type,
+            config,
+            config1,
+            flags: PERF_ATTR_FLAG_DISABLED,
+            ..PerfEventAttr::default()
+        };
+        let c = Self::open(&attr, -1, cpu, -1)?;
+        c.enable();
+        Ok(c)
+    }
+
+    pub fn enable(&self) {
+        unsafe { libc::ioctl(self.fd, PERF_EVENT_IOC_ENABLE, 0) };
+    }
+
+    pub fn disable(&self) {
+        unsafe { libc::ioctl(self.fd, PERF_EVENT_IOC_DISABLE, 0) };
     }
 
     pub fn raw_fd(&self) -> RawFd {

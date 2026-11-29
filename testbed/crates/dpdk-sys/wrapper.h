@@ -17,6 +17,9 @@
 #include <rte_memory.h>
 #include <rte_memzone.h>
 #include <rte_mempool.h>
+#ifdef __aarch64__
+#include <rte_eventdev.h>
+#endif
 
 /* rte_errno is a per-lcore TLS variable. */
 static inline int dpdk_sys_errno(void) { return rte_errno; }
@@ -204,6 +207,25 @@ static inline uint64_t dpdk_sys_rx_offload_udp_cksum(void) { return RTE_ETH_RX_O
 static inline uint64_t dpdk_sys_rx_offload_ipv4_cksum(void) { return RTE_ETH_RX_OFFLOAD_IPV4_CKSUM; }
 static inline uint64_t dpdk_sys_rx_offload_keep_crc(void) { return RTE_ETH_RX_OFFLOAD_KEEP_CRC; }
 static inline uint64_t dpdk_sys_tx_offload_multi_segs(void) { return RTE_ETH_TX_OFFLOAD_MULTI_SEGS; }
+static inline uint64_t dpdk_sys_tx_offload_mbuf_fast_free(void) { return RTE_ETH_TX_OFFLOAD_MBUF_FAST_FREE; }
+static inline uint64_t dpdk_sys_tx_offload_mt_lockfree(void) { return RTE_ETH_TX_OFFLOAD_MT_LOCKFREE; }
+static inline uint64_t dpdk_sys_tx_offload_ipv4_cksum(void) { return RTE_ETH_TX_OFFLOAD_IPV4_CKSUM; }
+static inline uint64_t dpdk_sys_tx_offload_tcp_cksum(void) { return RTE_ETH_TX_OFFLOAD_TCP_CKSUM; }
+static inline uint64_t dpdk_sys_tx_offload_tcp_tso(void) { return RTE_ETH_TX_OFFLOAD_TCP_TSO; }
+static inline uint64_t dpdk_sys_mbuf_tx_tso_flags(void) {
+	return RTE_MBUF_F_TX_IPV4 | RTE_MBUF_F_TX_IP_CKSUM | RTE_MBUF_F_TX_TCP_CKSUM | RTE_MBUF_F_TX_TCP_SEG;
+}
+static inline void dpdk_sys_mbuf_set_tso(struct rte_mbuf *m, uint16_t l2_len, uint16_t l3_len,
+					 uint16_t l4_len, uint16_t tso_segsz, uint64_t ol_flags) {
+	m->l2_len = l2_len;
+	m->l3_len = l3_len;
+	m->l4_len = l4_len;
+	m->tso_segsz = tso_segsz;
+	m->ol_flags = ol_flags;
+}
+static inline void dpdk_sys_mbuf_set_refcnt(struct rte_mbuf *m, uint16_t refcnt) {
+	rte_mbuf_refcnt_set(m, refcnt);
+}
 
 static inline int
 dpdk_sys_eth_dev_configure_fast(uint16_t port_id, uint16_t nb_rx_q, uint16_t nb_tx_q,
@@ -1265,4 +1287,425 @@ static inline uint16_t dpdk_sys_cn10k_rx_burst_cqe_direct(uint16_t p, uint16_t q
 static inline uint16_t dpdk_sys_cn10k_rx_burst_cqe_direct_safe(uint16_t p, uint16_t q, struct rte_mbuf **r, uint16_t k, struct dpdk_sys_cqe_peek_stats *s, uint32_t f, uint64_t w) { (void)p;(void)q;(void)r;(void)k;(void)s;(void)f;(void)w; return 0; }
 static inline uint64_t dpdk_sys_cn10k_cqe_peek_w0_w9_bench(uint16_t p, uint16_t q, uint64_t i) { (void)p;(void)q;(void)i; return 0; }
 static inline void dpdk_sys_cn10k_cqe_clear_bench(uint16_t p, uint16_t q, uint64_t i, int f) { (void)p;(void)q;(void)i;(void)f; }
+#endif
+/* ---------------------------------------------------------------------------
+ * MRV-265: CN106 NIX0 raw LMTST (scalar / vec4 / 2-seg zero-copy df=1 LDD /
+ * MT_LOCKFREE split prep+STEORL) and CN106 native RVU_SSO hardware ordering
+ * helpers (upstream-first, zero modifications to marvell-dpdk).
+ *
+ * Struct prefixes verified byte-for-byte against:
+ *   - `marvell-dpdk/drivers/net/cnxk/cn10k_rxtx.h:48-68` (`struct cn10k_eth_txq`)
+ *   - `marvell-dpdk/drivers/event/cnxk/cn10k_eventdev.h:11-32` (`struct cn10k_sso_hws`)
+ * --------------------------------------------------------------------------- */
+struct dpdk_sys_cn10k_txq_info {
+	uint64_t send_hdr_w0;
+	uint64_t fc_mem_addr;
+	uint64_t lmt_base;
+	uint64_t io_addr;
+	uint16_t sqes_per_sqb_log2;
+	int16_t nb_sqb_bufs_adj;
+	uint8_t flag;
+};
+
+struct dpdk_sys_lmt_prepared {
+	uint64_t steor_data;
+	uint64_t steor_pa;
+	uint16_t pkts;
+};
+
+#ifdef __aarch64__
+struct dpdk_sys_cn10k_txq_prefix {
+	uint64_t send_hdr_w0;
+	int64_t fc_cache_pkts;
+	volatile uint64_t *fc_mem;
+	uintptr_t lmt_base;
+	uint64_t io_addr;
+	uint16_t sqes_per_sqb_log2;
+	int16_t nb_sqb_bufs_adj;
+	uint8_t flag;
+};
+
+static inline int
+dpdk_sys_cn10k_txq_inspect(uint16_t port_id, uint16_t queue_id,
+			   struct dpdk_sys_cn10k_txq_info *out)
+{
+	struct rte_eth_fp_ops *p = &rte_eth_fp_ops[port_id];
+	struct dpdk_sys_cn10k_txq_prefix *txq =
+		(struct dpdk_sys_cn10k_txq_prefix *)p->txq.data[queue_id];
+	if (!txq || !out)
+		return -1;
+	out->send_hdr_w0 = txq->send_hdr_w0;
+	out->fc_mem_addr = (uint64_t)(uintptr_t)txq->fc_mem;
+	out->lmt_base = (uint64_t)txq->lmt_base;
+	out->io_addr = txq->io_addr;
+	out->sqes_per_sqb_log2 = txq->sqes_per_sqb_log2;
+	out->nb_sqb_bufs_adj = txq->nb_sqb_bufs_adj;
+	out->flag = txq->flag;
+	return 0;
+}
+
+static inline int64_t
+dpdk_sys_cn10k_tx_fc_avail(const struct dpdk_sys_cn10k_txq_info *info)
+{
+	const volatile uint64_t *fc_mem = (const volatile uint64_t *)(uintptr_t)info->fc_mem_addr;
+	int64_t used = (int64_t)__atomic_load_n(fc_mem, __ATOMIC_RELAXED);
+	int64_t avail = (int64_t)info->nb_sqb_bufs_adj - used;
+	return (avail << info->sqes_per_sqb_log2) - avail;
+}
+
+static inline void
+dpdk_sys_cn10k_lmt_steorl(uint64_t data, uint64_t pa)
+{
+	asm volatile(
+		".arch_extension lse\n\t"
+		"steorl %x[d], [%[rs]]"
+		:
+		: [d] "r"(data), [rs] "r"(pa)
+		: "memory");
+}
+
+static inline struct dpdk_sys_lmt_prepared
+dpdk_sys_cn10k_prep_scalar_df1(const struct dpdk_sys_cn10k_txq_info *info,
+			       uint16_t lmt_id, const uint64_t *iovas,
+			       const uint16_t *lens, uint16_t n)
+{
+	struct dpdk_sys_lmt_prepared prep = { 0, 0, 0 };
+	if (n == 0)
+		return prep;
+	if (n > 16)
+		n = 16;
+	const uint64_t hdr_base = (info->send_hdr_w0 & 0xFFFFF0FFFFF00000ULL) |
+				  (1ULL << 40) |
+				  (1ULL << 19);
+	const uint64_t sg_base = (4ULL << 60) |
+				 (1ULL << 48);
+	uintptr_t lbase = (uintptr_t)info->lmt_base + ((uint64_t)lmt_id << 7);
+	for (uint16_t i = 0; i < n; i++) {
+		volatile uint64_t *line = (volatile uint64_t *)(lbase + ((uint64_t)i << 7));
+		uint64_t len = (uint64_t)lens[i];
+		line[0] = hdr_base | len;
+		line[1] = 0;
+		line[2] = sg_base | len;
+		line[3] = iovas[i];
+	}
+	uint64_t data = ((uint64_t)(n - 1) << 12) | (uint64_t)lmt_id;
+	for (uint16_t i = 1; i < n; i++) {
+		data |= 1ULL << (19 + 3 * (i - 1));
+	}
+	prep.steor_data = data;
+	prep.steor_pa = info->io_addr | (1ULL << 4);
+	prep.pkts = n;
+	return prep;
+}
+
+static inline struct dpdk_sys_lmt_prepared
+dpdk_sys_cn10k_prep_vec4_df1(const struct dpdk_sys_cn10k_txq_info *info,
+			     uint16_t lmt_id, const uint64_t *iovas,
+			     const uint16_t *lens, uint16_t n)
+{
+	struct dpdk_sys_lmt_prepared prep = { 0, 0, 0 };
+	if (n == 0)
+		return prep;
+	if (n > 64)
+		n = 64;
+	const uint64_t hdr_base = (info->send_hdr_w0 & 0xFFFFF0FFFFF00000ULL) |
+				  (1ULL << 40) | (1ULL << 19);
+	const uint64_t sg_base = (4ULL << 60) | (1ULL << 48);
+	uintptr_t lbase = (uintptr_t)info->lmt_base + ((uint64_t)lmt_id << 7);
+
+	uint16_t lnum = 0;
+	uint16_t idx = 0;
+	uint64_t data = (uint64_t)lmt_id;
+	uint64_t pa = info->io_addr;
+
+	while (idx < n) {
+		uint16_t chunk = (n - idx) >= 4 ? 4 : (n - idx);
+		volatile uint64_t *line = (volatile uint64_t *)(lbase + ((uint64_t)lnum << 7));
+		for (uint16_t j = 0; j < chunk; j++) {
+			uint64_t len = (uint64_t)lens[idx + j];
+			line[j * 4 + 0] = hdr_base | len;
+			line[j * 4 + 1] = 0;
+			line[j * 4 + 2] = sg_base | len;
+			line[j * 4 + 3] = iovas[idx + j];
+		}
+		uint64_t dw_m1 = (uint64_t)(chunk * 2 - 1);
+		if (lnum == 0) {
+			pa = info->io_addr | (dw_m1 << 4);
+		} else {
+			data |= dw_m1 << (19 + 3 * (lnum - 1));
+		}
+		idx += chunk;
+		lnum++;
+	}
+	data |= (uint64_t)(lnum - 1) << 12;
+	prep.steor_data = data;
+	prep.steor_pa = pa;
+	prep.pkts = n;
+	return prep;
+}
+
+static inline struct dpdk_sys_lmt_prepared
+dpdk_sys_cn10k_prep_sg2_df1(const struct dpdk_sys_cn10k_txq_info *info,
+			    uint16_t lmt_id, const uint64_t *hdr_iovas,
+			    const uint16_t *hdr_lens, const uint64_t *pay_iovas,
+			    const uint16_t *pay_lens, uint16_t n)
+{
+	struct dpdk_sys_lmt_prepared prep = { 0, 0, 0 };
+	if (n == 0)
+		return prep;
+	if (n > 32)
+		n = 32;
+	const uint64_t hdr_base = (info->send_hdr_w0 & 0xFFFFF0FFFFF00000ULL) |
+				  (2ULL << 40) |
+				  (1ULL << 19);
+	const uint64_t sg_base = (4ULL << 60) |
+				 (2ULL << 48);
+	uintptr_t lbase = (uintptr_t)info->lmt_base + ((uint64_t)lmt_id << 7);
+
+	uint16_t lnum = 0;
+	uint16_t idx = 0;
+	uint64_t data = (uint64_t)lmt_id;
+	uint64_t pa = info->io_addr;
+
+	while (idx < n) {
+		uint16_t chunk = (n - idx) >= 2 ? 2 : 1;
+		volatile uint64_t *line = (volatile uint64_t *)(lbase + ((uint64_t)lnum << 7));
+		for (uint16_t j = 0; j < chunk; j++) {
+			uint64_t hlen = (uint64_t)hdr_lens[idx + j];
+			uint64_t plen = (uint64_t)pay_lens[idx + j];
+			uint64_t off = (uint64_t)j * 6;
+			line[off + 0] = hdr_base | (hlen + plen);
+			line[off + 1] = 0;
+			line[off + 2] = sg_base | hlen | (plen << 16);
+			line[off + 3] = hdr_iovas[idx + j];
+			line[off + 4] = pay_iovas[idx + j];
+			line[off + 5] = 0;
+		}
+		uint64_t dw_m1 = (chunk == 2) ? 5ULL : 2ULL;
+		if (lnum == 0) {
+			pa = info->io_addr | (dw_m1 << 4);
+		} else {
+			data |= dw_m1 << (19 + 3 * (lnum - 1));
+		}
+		idx += chunk;
+		lnum++;
+	}
+	data |= (uint64_t)(lnum - 1) << 12;
+	prep.steor_data = data;
+	prep.steor_pa = pa;
+	prep.pkts = n;
+	return prep;
+}
+
+static inline void
+dpdk_sys_cn10k_fire_prepared(const struct dpdk_sys_lmt_prepared *prep)
+{
+	if (prep->pkts > 0) {
+		dpdk_sys_cn10k_lmt_steorl(prep->steor_data, prep->steor_pa);
+		asm volatile("dsb st" ::: "memory");
+	}
+}
+
+struct dpdk_sys_cn10k_sso_hws_prefix {
+	uint64_t base;
+	uint32_t gw_wdata;
+	void *lookup_mem;
+	uint64_t gw_rdata;
+	uint8_t swtag_req;
+	uint8_t hws_id;
+};
+
+static inline int
+dpdk_sys_sso_init_ordered(uint8_t *dev_id_out, uint8_t nb_queues, uint8_t nb_ports,
+			  uint32_t nb_events, uint32_t *max_q_out, uint32_t *max_p_out)
+{
+	uint8_t cnt = rte_event_dev_count();
+	if (cnt == 0)
+		return -19;
+	uint8_t dev_id = 0;
+	struct rte_event_dev_info info;
+	memset(&info, 0, sizeof(info));
+	int rc = rte_event_dev_info_get(dev_id, &info);
+	if (rc < 0)
+		return rc;
+	if (max_q_out)
+		*max_q_out = info.max_event_queues;
+	if (max_p_out)
+		*max_p_out = info.max_event_ports;
+	if (nb_queues > info.max_event_queues || nb_ports > info.max_event_ports)
+		return -22;
+
+	struct rte_event_dev_config cfg;
+	memset(&cfg, 0, sizeof(cfg));
+	cfg.dequeue_timeout_ns = 0;
+	cfg.nb_events_limit = (info.max_num_events < 0) ? -1 :
+		((int32_t)nb_events > info.max_num_events ? info.max_num_events : (int32_t)nb_events);
+	cfg.nb_event_queues = nb_queues;
+	cfg.nb_event_ports = nb_ports;
+	cfg.nb_event_queue_flows = info.max_event_queue_flows > 1024 ? 1024 : info.max_event_queue_flows;
+	cfg.nb_event_port_dequeue_depth = 1;
+	cfg.nb_event_port_enqueue_depth = 1;
+	rc = rte_event_dev_configure(dev_id, &cfg);
+	if (rc < 0)
+		return rc;
+
+	struct rte_event_queue_conf qconf;
+	memset(&qconf, 0, sizeof(qconf));
+	qconf.nb_atomic_flows = cfg.nb_event_queue_flows;
+	qconf.nb_atomic_order_sequences = cfg.nb_event_queue_flows;
+	qconf.event_queue_cfg = RTE_EVENT_QUEUE_CFG_ALL_TYPES;
+	qconf.schedule_type = RTE_SCHED_TYPE_ORDERED;
+	qconf.priority = RTE_EVENT_DEV_PRIORITY_NORMAL;
+	for (uint8_t q = 0; q < nb_queues; q++) {
+		rc = rte_event_queue_setup(dev_id, q, &qconf);
+		if (rc < 0)
+			return rc;
+	}
+
+	struct rte_event_port_conf pconf;
+	memset(&pconf, 0, sizeof(pconf));
+	pconf.new_event_threshold = cfg.nb_events_limit;
+	pconf.dequeue_depth = 1;
+	pconf.enqueue_depth = 1;
+	for (uint8_t p = 0; p < nb_ports; p++) {
+		rc = rte_event_port_setup(dev_id, p, &pconf);
+		if (rc < 0)
+			return rc;
+		rc = rte_event_port_link(dev_id, p, NULL, NULL, 0);
+		if (rc < 0)
+			return rc;
+	}
+
+	rc = rte_event_dev_start(dev_id);
+	if (rc < 0)
+		return rc;
+	if (dev_id_out)
+		*dev_id_out = dev_id;
+	return 0;
+}
+
+static inline uint64_t
+dpdk_sys_sso_hws_base(uint8_t dev_id, uint8_t port_id)
+{
+	struct dpdk_sys_cn10k_sso_hws_prefix *ws =
+		(struct dpdk_sys_cn10k_sso_hws_prefix *)rte_event_fp_ops[dev_id].data[port_id];
+	return ws ? ws->base : 0;
+}
+
+static inline uint16_t
+dpdk_sys_sso_enqueue_one(uint8_t dev_id, uint8_t port_id, uint8_t queue_id,
+			 uint8_t op, uint8_t sched_type, uint32_t flow_id, uint64_t u64_val)
+{
+	struct rte_event ev;
+	memset(&ev, 0, sizeof(ev));
+	ev.flow_id = flow_id & 0xFFFFFu;
+	ev.event_type = RTE_EVENT_TYPE_CPU;
+	ev.op = op;
+	ev.sched_type = sched_type;
+	ev.queue_id = queue_id;
+	ev.priority = RTE_EVENT_DEV_PRIORITY_NORMAL;
+	ev.u64 = u64_val;
+	return rte_event_enqueue_burst(dev_id, port_id, &ev, 1);
+}
+
+static inline uint16_t
+dpdk_sys_sso_dequeue_one(uint8_t dev_id, uint8_t port_id, uint32_t *flow_id_out,
+			 uint8_t *sched_type_out, uint64_t *u64_out)
+{
+	struct rte_event ev;
+	uint16_t n = rte_event_dequeue_burst(dev_id, port_id, &ev, 1, 0);
+	if (n) {
+		if (flow_id_out)
+			*flow_id_out = ev.flow_id;
+		if (sched_type_out)
+			*sched_type_out = ev.sched_type;
+		if (u64_out)
+			*u64_out = ev.u64;
+	}
+	return n;
+}
+
+static inline void
+dpdk_sys_sso_swtag_norm(uint64_t ws_base, uint32_t tag, uint8_t tt)
+{
+	uint64_t val = (uint64_t)tag | ((uint64_t)(tt & 0x3u) << 32);
+	*(volatile uint64_t *)(uintptr_t)(ws_base + 0xc10ull) = val;
+}
+
+static inline uint64_t
+dpdk_sys_sso_swtag_wait(uint64_t ws_base)
+{
+	uintptr_t tag_op = (uintptr_t)(ws_base + 0x200ull);
+	uint64_t tag;
+	asm volatile(
+		"	ldr %[tag], [%[tag_op]]\n"
+		"	tbz %[tag], 62, 1f\n"
+		"	sevl\n"
+		"2:	wfe\n"
+		"	ldr %[tag], [%[tag_op]]\n"
+		"	tbnz %[tag], 62, 2b\n"
+		"1:\n"
+		: [tag] "=&r"(tag)
+		: [tag_op] "r"(tag_op)
+		: "memory");
+	return tag;
+}
+
+static inline uint64_t
+dpdk_sys_sso_head_wait(uint64_t ws_base)
+{
+	uintptr_t tag_op = (uintptr_t)(ws_base + 0x200ull);
+	uint64_t tag;
+	asm volatile(
+		"	ldr %[tag], [%[tag_op]]\n"
+		"	tbnz %[tag], 35, 1f\n"
+		"	sevl\n"
+		"2:	wfe\n"
+		"	ldr %[tag], [%[tag_op]]\n"
+		"	tbz %[tag], 35, 2b\n"
+		"1:\n"
+		: [tag] "=&r"(tag)
+		: [tag_op] "r"(tag_op)
+		: "memory");
+	return tag;
+}
+
+static inline void
+dpdk_sys_sso_swtag_flush(uint64_t ws_base)
+{
+	asm volatile("dmb ish" ::: "memory");
+	*(volatile uint64_t *)(uintptr_t)(ws_base + 0x800ull) = 0;
+}
+
+static inline void
+dpdk_sys_sso_swtag_untag(uint64_t ws_base)
+{
+	asm volatile("dmb ish" ::: "memory");
+	*(volatile uint64_t *)(uintptr_t)(ws_base + 0x810ull) = 0;
+}
+
+static inline void
+dpdk_sys_sso_stop_close(uint8_t dev_id)
+{
+	rte_event_dev_stop(dev_id);
+	rte_event_dev_close(dev_id);
+}
+#else
+static inline int dpdk_sys_cn10k_txq_inspect(uint16_t p, uint16_t q, struct dpdk_sys_cn10k_txq_info *o) { (void)p;(void)q;(void)o; return -1; }
+static inline int64_t dpdk_sys_cn10k_tx_fc_avail(const struct dpdk_sys_cn10k_txq_info *i) { (void)i; return 0; }
+static inline void dpdk_sys_cn10k_lmt_steorl(uint64_t d, uint64_t p) { (void)d;(void)p; }
+static inline struct dpdk_sys_lmt_prepared dpdk_sys_cn10k_prep_scalar_df1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, const uint64_t *a, const uint16_t *b, uint16_t n) { struct dpdk_sys_lmt_prepared r={0,0,0}; (void)i;(void)l;(void)a;(void)b;(void)n; return r; }
+static inline struct dpdk_sys_lmt_prepared dpdk_sys_cn10k_prep_vec4_df1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, const uint64_t *a, const uint16_t *b, uint16_t n) { struct dpdk_sys_lmt_prepared r={0,0,0}; (void)i;(void)l;(void)a;(void)b;(void)n; return r; }
+static inline struct dpdk_sys_lmt_prepared dpdk_sys_cn10k_prep_sg2_df1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, const uint64_t *a, const uint16_t *b, const uint64_t *c, const uint16_t *d, uint16_t n) { struct dpdk_sys_lmt_prepared r={0,0,0}; (void)i;(void)l;(void)a;(void)b;(void)c;(void)d;(void)n; return r; }
+static inline void dpdk_sys_cn10k_fire_prepared(const struct dpdk_sys_lmt_prepared *p) { (void)p; }
+static inline int dpdk_sys_sso_init_ordered(uint8_t *d, uint8_t q, uint8_t p, uint32_t e, uint32_t *mq, uint32_t *mp) { (void)d;(void)q;(void)p;(void)e;(void)mq;(void)mp; return -1; }
+static inline uint64_t dpdk_sys_sso_hws_base(uint8_t d, uint8_t p) { (void)d;(void)p; return 0; }
+static inline uint16_t dpdk_sys_sso_enqueue_one(uint8_t d, uint8_t p, uint8_t q, uint8_t o, uint8_t s, uint32_t f, uint64_t u) { (void)d;(void)p;(void)q;(void)o;(void)s;(void)f;(void)u; return 0; }
+static inline uint16_t dpdk_sys_sso_dequeue_one(uint8_t d, uint8_t p, uint32_t *f, uint8_t *s, uint64_t *u) { (void)d;(void)p;(void)f;(void)s;(void)u; return 0; }
+static inline void dpdk_sys_sso_swtag_norm(uint64_t b, uint32_t t, uint8_t tt) { (void)b;(void)t;(void)tt; }
+static inline uint64_t dpdk_sys_sso_swtag_wait(uint64_t b) { (void)b; return 0; }
+static inline uint64_t dpdk_sys_sso_head_wait(uint64_t b) { (void)b; return 0; }
+static inline void dpdk_sys_sso_swtag_flush(uint64_t b) { (void)b; }
+static inline void dpdk_sys_sso_swtag_untag(uint64_t b) { (void)b; }
+static inline void dpdk_sys_sso_stop_close(uint8_t d) { (void)d; }
 #endif

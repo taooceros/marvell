@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 490" width="980" height="490">
+  <rect width="980" height="490" fill="#ffffff"/>
+  <style>
+    .t-title { font-family: "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans", sans-serif; font-size: 19px; font-weight: 700; fill: #111827; }
+    .t-sec-ok { font-family: "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans", sans-serif; font-size: 13.5px; font-weight: 700; fill: #0f766e; }
+    .t-sec-warn { font-family: "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans", sans-serif; font-size: 13.5px; font-weight: 700; fill: #4b5563; }
+    .t-name { font-family: "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans", sans-serif; font-size: 13px; font-weight: 700; fill: #1f2937; }
+    .t-num { font-family: "Noto Sans CJK SC", "DejaVu Sans", sans-serif; font-size: 24px; font-weight: 700; fill: #0f766e; }
+    .t-sub { font-family: "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans", sans-serif; font-size: 11.5px; font-weight: 500; fill: #4b5563; }
+    .t-tag-ok { font-family: "Noto Sans CJK SC", "DejaVu Sans", sans-serif; font-size: 11px; font-weight: 700; fill: #0f766e; }
+    .t-tag-def { font-family: "Noto Sans CJK SC", "DejaVu Sans", sans-serif; font-size: 11px; font-weight: 700; fill: #6b7280; }
+    .t-mid { font-family: "Noto Sans CJK SC", "WenQuanYi Zen Hei", "DejaVu Sans", sans-serif; font-size: 12.5px; font-weight: 600; fill: #374151; }
+  </style>
+
+  <!-- Title -->
+  <text x="490" y="34" text-anchor="middle" class="t-title">CN106 多方案保序实测边界：已确立真值 vs 待等口径复测</text>
+
+  <!-- Section 1: Verified Hardware Findings -->
+  <rect x="28" y="54" width="924" height="204" rx="12" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5"/>
+  <rect x="44" y="68" width="10" height="18" rx="3" fill="#0f766e"/>
+  <text x="64" y="82" class="t-sec-ok">已确立的 CN106 实测真值（可直接用于架构选型）</text>
+
+  <!-- Card 1 -->
+  <rect x="44" y="98" width="212" height="142" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4"/>
+  <text x="150" y="124" text-anchor="middle" class="t-name">单 NIX SQ（1 核）</text>
+  <text x="150" y="166" text-anchor="middle" class="t-num">100.0 Mpps</text>
+  <text x="150" y="196" text-anchor="middle" class="t-tag-ok">vec4 EXLMN 0.51（2.7×↓）</text>
+  <text x="150" y="218" text-anchor="middle" class="t-sub">单核已打满 · 无需多核票据</text>
+
+  <!-- Card 2 -->
+  <rect x="270" y="98" width="212" height="142" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4"/>
+  <text x="376" y="124" text-anchor="middle" class="t-name">单核异步 DPI（1 VF）</text>
+  <text x="376" y="166" text-anchor="middle" class="t-num">90.9 Gbps</text>
+  <text x="376" y="196" text-anchor="middle" class="t-tag-ok">1 KiB 52.6G · 持平 4 VF</text>
+  <text x="376" y="218" text-anchor="middle" class="t-sub">异步深度 d=48 · 零跨核 ROB</text>
+
+  <!-- Card 3 -->
+  <rect x="496" y="98" width="212" height="142" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4"/>
+  <text x="602" y="124" text-anchor="middle" class="t-name">WB 载荷 + DC CIVAC</text>
+  <text x="602" y="166" text-anchor="middle" class="t-num">4.92× ↓</text>
+  <text x="602" y="196" text-anchor="middle" class="t-tag-ok">EXLMN 1.11 → 0.23 / pkt</text>
+  <text x="602" y="218" text-anchor="middle" class="t-sub">单变量消融 · BAR4 双区映射</text>
+
+  <!-- Card 4 -->
+  <rect x="722" y="98" width="214" height="142" rx="9" fill="#ffffff" stroke="#99f6e4" stroke-width="1.4"/>
+  <text x="829" y="124" text-anchor="middle" class="t-name">W = 1 空载与 SSO 硅片</text>
+  <text x="829" y="166" text-anchor="middle" class="t-num">910 ns</text>
+  <text x="829" y="196" text-anchor="middle" class="t-tag-ok">S4 916 ns · SSO 1154 ns</text>
+  <text x="829" y="218" text-anchor="middle" class="t-sub">SSO 满速 3.76M ev/s · B=16 63.7M</text>
+
+  <!-- Section 2: Confounded Arms Deferred to Clean Follow-up -->
+  <rect x="28" y="276" width="924" height="190" rx="12" fill="#f9fafb" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <rect x="44" y="290" width="10" height="18" rx="3" fill="#6b7280"/>
+  <text x="64" y="304" class="t-sec-warn">存在口径混杂或实现漏洞的对照项（不下定论 · 已拆 Backlog 子单复测）</text>
+
+  <!-- Confound 1 -->
+  <rect x="44" y="320" width="212" height="128" rx="9" fill="#ffffff" stroke="#d1d5db" stroke-width="1.3" stroke-dasharray="4,3"/>
+  <text x="150" y="346" text-anchor="middle" class="t-name">闭环 W = 256 / 512</text>
+  <text x="150" y="376" text-anchor="middle" class="t-mid">H = 1 主机欠载截断</text>
+  <text x="150" y="400" text-anchor="middle" class="t-sub">W_act: S3≈24 · S4≈122</text>
+  <text x="150" y="428" text-anchor="middle" class="t-tag-def">→ 改 H = 2 满窗重测</text>
+
+  <!-- Confound 2 -->
+  <rect x="270" y="320" width="212" height="128" rx="9" fill="#ffffff" stroke="#d1d5db" stroke-width="1.3" stroke-dasharray="4,3"/>
+  <text x="376" y="346" text-anchor="middle" class="t-name">多流 90% 热点倾斜</text>
+  <text x="376" y="376" text-anchor="middle" class="t-mid">S6 独享同流 16 连发</text>
+  <text x="376" y="400" text-anchor="middle" class="t-sub">Static4 限 B=1 · 共享审计表</text>
+  <text x="376" y="428" text-anchor="middle" class="t-tag-def">→ 统一逐包抽样重测</text>
+
+  <!-- Confound 3 -->
+  <rect x="496" y="320" width="212" height="128" rx="9" fill="#ffffff" stroke="#d1d5db" stroke-width="1.3" stroke-dasharray="4,3"/>
+  <text x="602" y="346" text-anchor="middle" class="t-name">大小包混环防 HoL</text>
+  <text x="602" y="376" text-anchor="middle" class="t-mid">互斥流 + 8 核 vs 4 核</text>
+  <text x="602" y="400" text-anchor="middle" class="t-sub">M3 钉轨跨轨超车漏洞</text>
+  <text x="602" y="428" text-anchor="middle" class="t-tag-def">→ 等核 K=4 同流混发</text>
+
+  <!-- Confound 4 -->
+  <rect x="722" y="320" width="214" height="128" rx="9" fill="#ffffff" stroke="#d1d5db" stroke-width="1.3" stroke-dasharray="4,3"/>
+  <text x="829" y="346" text-anchor="middle" class="t-name">100GbE 线上零乱序</text>
+  <text x="829" y="376" text-anchor="middle" class="t-mid">mercury 无接收校验端</text>
+  <text x="829" y="400" text-anchor="middle" class="t-sub">S3 未读载荷 · df=1 早退信用</text>
+  <text x="829" y="428" text-anchor="middle" class="t-tag-def">→ 线上 DPDK + fc_mem</text>
+</svg>

@@ -14,6 +14,7 @@ Concise ledger of non-obvious hardware, SDK, OS, and measurement pitfalls discov
 - **Minor page faults distort tail latency**: always lock memory and bind NUMA policy via `testbed::rt` (`mlockall` + `MPOL_BIND` + `PageFaults` audit) before entering measurement loops.
 - **Background builds disturb live Socket-1 measurements**: pin background `cargo build` / `mrv-check` runs to Socket 0 (`taskset -c 0-31`) when Socket 1 is running live card benchmarks.
 - **Per-worker table replication overflows L3/DDIO**: cloning a 32.5 MiB KV table per host worker (`4 × 32.5 = 130 MiB > 60 MiB` LLC) inflated LLC load misses 846× and cut throughput; share one table across host workers and ensure every measured Socket-1 core (not just `cpu40`) stays frequency-pinned (MRV-259).
+- **Single host core saturates high-window closed-loop benchmarks**: with `H = 1` running per-reply `RDTSCP` + batch `SFENCE`, host submission caps around `16–28 Mpps` and leaves `W = 256/512` underloaded (`W_actual = done_mpps × avg_us ≪ W_cfg`); always verify Little's Law `W_actual ≈ W_cfg` (or use `H ≥ 2`) before reporting closed-loop tail latency (MRV-265).
 
 ## BAR4, MMIO & Card Memory Ordering
 
@@ -24,6 +25,9 @@ Concise ledger of non-obvious hardware, SDK, OS, and measurement pitfalls discov
 - **PEM0 outbound regions (248–255) are store-only**: loading through an outbound region that the host does not complete raises an SError on the card. Always restore regions on exit (`ctrlc` with `termination` feature + `testbed::mmio`).
 - **BAR4 `Normal-WB` snoop wall requires both TX catching up AND unbatched host `MOVDIR64B`**: `Normal-WB` collapses to ~10–13 Mrps only when card TX polling catches the host write frontier without cross-request MMIO batching (`bm=0`); TX-saturated loops or batched `MOVDIR64B` bursts naturally stagger the frontier so `Normal-WB` retains L1/L2 prefetching (+26%–45% when TX-bound), whereas `MT_NORMAL_NC (0x44) + u1_ldpq` eliminates the snoop wall unconditionally without backoff (MRV-259).
 - **Avoid shared per-packet `AtomicU64` arrays across split RX/TX card cores**: packing 8 `u64` timestamps per 64 B line (`host_t0`) written by RX cores and read by TX cores adds ~6.6 `EXLMN/RPC` and ~4.1 `L2D inval/RPC` of cross-core false sharing; sample or carry timestamps inline in the request slot instead (MRV-259).
+- **Dual-attribute BAR4 split mapping (`NC-Meta + WB-Bulk`) needs `DC CIVAC` on the WB arena**: mapping `[0..nc_bytes)` as `MT_NORMAL_NC (0x44)` and `[nc_bytes..4 MiB)` as `Normal-WB (0xFF)` via `testbed::bar4_nc::Bar4SplitMapping` (`bar4_mair.ko` `enable_custom_mair=0`) and issuing `dc civac` after reading each WB span cuts `TAD EXLMN/pkt` by `4.92×` (`1.11 → 0.23`), though subsequent `NIX0` reads of evicted BAR4 lines re-trigger `TAD` traffic (MRV-265).
+- **`MT_NORMAL_NC` `2× ldp q` can tear 16 B beats on an active `MOVDIR64B` frontier**: ~`1 / 3M` polled 64 B cells observe fresh `q0/q1/q3` with stale `q2`; for fields stored in `q2` (such as `OP_DMA` IOVA/args), embed a `seq` copy in `q2` and verify it alongside head/tail `seq` (MRV-265).
+- **Neoverse-N2 speculates buffer loads ahead of `rte_dma_completed()`**: `cn10k_dma_completed()` uses a plain non-acquire load, so async DPI rings read stale DMA payloads at ~`1–10 / 10M` DMAs unless `std::sync::atomic::fence(Ordering::Acquire)` (`dmb ishld`) immediately follows `rte_dma_completed() > 0` (MRV-265).
 
 ## DPDK, `octeon_ep` & Card Control Path
 
@@ -32,6 +36,8 @@ Concise ledger of non-obvious hardware, SDK, OS, and measurement pitfalls discov
 - **Never bind `sdp1-0` (`ens1`) to DPDK**: `sdp1-0` is the SSH control path (`10.10.0.2`). DPDK uses host VF0 (`0000:99:02.0`) ⇄ card `sdp1-1` (`0002:01:00.2`).
 - **Unpatched `octeon_ep` stalls host RTNL when the card dies**: reading `/sys/class/net/ens1/speed` or running `ethtool ens1` while the card heartbeat is lost blocks RTNL for 8 s per call (MRV-31). Keep `host-tools/octeon_ep-patches/0001-*` applied.
 - **Card-initiated reboot leaves host `ens1` down**: `octeon_ep` does not recover `ens1` after a `systemctl reboot` on the card; run `sudo bench/host_boot_persist.sh reload` on the host to reload the driver and recreate VFs.
+- **CN10K `marvell_cn10k_tad_pmu` requires `attr.disabled = 1` at `perf_event_open`**: opening enabled fails; open disabled and call `PERF_EVENT_IOC_ENABLE` via `testbed::pmu::PerfCounter::open_cpu_raw` (MRV-265).
+- **CN106 `NIX0` `df=1` zero-copy BAR4 credit return must wait on `txq->fc_mem`**: returning BAR4 ring credits before `STEORL` drains through `fc_mem` lets the host overwrite in-flight `NIX` payloads under backpressure; also verify wire-level ordering with an active DPDK receiver on `mercury` rather than a passive kernel RX ring (MRV-265).
 
 ## Build & Secondary `jj` Workspaces
 

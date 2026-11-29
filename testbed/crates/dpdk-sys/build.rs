@@ -33,6 +33,7 @@ const FUNCTIONS: &[&str] = &[
     "rte_eth_dev_rx_queue_stop",
     "rte_eth_dev_flow_ctrl_get",
     "rte_eth_dev_flow_ctrl_set",
+    "rte_eth_set_queue_rate_limit",
     "rte_eth_macaddr_get",
     "rte_eth_promiscuous_enable",
     "rte_eth_rx_queue_setup",

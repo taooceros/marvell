@@ -1,0 +1,28 @@
+MRV-265 Card Restore & 21s EDAC Zero-Delta Audit (2026-11-28)
+=============================================================
+1. BAR4 slot 15 & PEM0 outbound regions 248-255:
+   /root/bench/inline_reflector --restore ->
+   "inline_reflector: nothing to restore (BAR4 slot 15 and outbound regions 248-255 hold their defaults)"
+2. Kernel modules unloaded:
+   rmmod bar4_mair pem_wc -> CLEAN (neither loaded in lsmod)
+3. Network & PCIe VF bindings restored:
+   0002:02:00.0 -> rvu_nicpf  (eth0 UP <BROADCAST,MULTICAST,UP,LOWER_UP>, MAC 40:60:5a:02:ed:68)
+   0002:01:00.2 -> vfio-pci   (sdp1-1 for reflector-rs)
+   0000:06:00.1..4 -> vfio-pci (DPI VFs)
+   0002:0e:00.0 / 0002:0f:00.0..7 -> none (cleanly unbound after SSO runs)
+4. Reflector restored in tmux `refl`:
+   PID 352670: /root/bench/reflector-rs -l 3 -a 0002:01:00.2 --file-prefix=refl
+   Status: "reflector running on port 0"
+5. 21-second EDAC zero-delta audit:
+   EDAC_T0 : mc0/ce_count=0 mc0/ue_count=0 ea0/ce_count=0 ea0/ue_count=62
+   EDAC_T21: mc0/ce_count=0 mc0/ue_count=0 ea0/ce_count=0 ea0/ue_count=62
+   Result  : PASS_ZERO_DELTA (+0 CE, +0 UE)
+
+6. Post-Hot90 (`pending_fid` strict-arrival) Re-Run Restore & 21s EDAC Audit (2026-11-28 23:52 UTC):
+   Note: After re-running `pd1_f256_hot90_static4` and `pd1_f1024_hot90_static4` (6/6 verified),
+   the card was restored a second time with the identical sequence above:
+   - /root/bench/inline_reflector --restore -> defaults intact (BAR4 slot 15 = 0x2ff71, PEM0 regions 248-255 = 0)
+   - rmmod bar4_mair pem_wc -> CLEAN
+   - 0002:02:00.0 -> rvu_nicpf (eth0 UP), 0002:01:00.2 & 0000:06:00.1..4 -> vfio-pci
+   - tmux `refl`: PID 353234 `/root/bench/reflector-rs -l 3 -a 0002:01:00.2 --file-prefix=refl` ("reflector running on port 0")
+   - 21s EDAC audit: mc0/ce_count=0 mc0/ue_count=0 ea0/ce_count=0 ea0/ue_count=62 -> 62 (+0 CE, +0 UE, PASS_ZERO_DELTA)
