@@ -18,6 +18,7 @@ use dpdk_sys as sys;
 pub use sys::dpdk_sys_cn10k_rxq_info as Cn10kRxqInfo;
 pub use sys::dpdk_sys_cq_oracle as CqOracle;
 pub use sys::dpdk_sys_cqe_peek_stats as CqePeekStats;
+pub use sys::dpdk_sys_cn10k_txq_info as Cn10kTxqInfo;
 
 /// A failed DPDK call: the operation and its errno.
 #[derive(Debug)]
@@ -83,6 +84,10 @@ impl Eal {
 
     pub fn lcores(&self) -> usize {
         unsafe { sys::rte_lcore_count() as usize }
+    }
+
+    pub fn current_lcore_id() -> u32 {
+        unsafe { sys::dpdk_sys_lcore_id() }
     }
 
     /// Run `f(index, input)` once on each EAL lcore (index 0 on the main lcore,
@@ -817,6 +822,85 @@ impl<'e> Port<'e> {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_with_opts_rss_asym_ex(
+        eal: &'e Eal,
+        id: u16,
+        rx_pool: &Mempool<'e>,
+        rx_queues: u16,
+        tx_queues: u16,
+        rx_desc: u16,
+        tx_desc: u16,
+        mtu: Option<u16>,
+        enable_rss: bool,
+        tx_offloads: u64,
+        disable_fc: bool,
+        rlimit_mbps: Option<u32>,
+    ) -> Result<Self> {
+        let socket = Self::socket_of(eal, id) as u32;
+        let mut rss_hf = 0u64;
+        unsafe {
+            check(
+                "dpdk_sys_eth_dev_configure_rss_tx",
+                sys::dpdk_sys_eth_dev_configure_rss_tx(
+                    id,
+                    rx_queues,
+                    tx_queues,
+                    enable_rss,
+                    tx_offloads,
+                    &mut rss_hf,
+                ),
+            )?;
+            if let Some(m) = mtu {
+                check("rte_eth_dev_set_mtu", sys::rte_eth_dev_set_mtu(id, m))?;
+            }
+            for q in 0..rx_queues {
+                let rx = sys::rte_eth_rx_queue_setup(
+                    id,
+                    q,
+                    rx_desc,
+                    socket,
+                    std::ptr::null(),
+                    rx_pool.raw.as_ptr(),
+                );
+                check("rte_eth_rx_queue_setup", rx)?;
+            }
+            for q in 0..tx_queues {
+                let tx = sys::dpdk_sys_eth_dev_tx_queue_setup_fast(
+                    id,
+                    q,
+                    tx_desc,
+                    socket,
+                    tx_offloads,
+                );
+                check("dpdk_sys_eth_dev_tx_queue_setup_fast", tx)?;
+            }
+            if disable_fc {
+                let fc_rc = sys::dpdk_sys_eth_disable_flow_ctrl(id);
+                if fc_rc != 0 && fc_rc != -95 {
+                    check("dpdk_sys_eth_disable_flow_ctrl", fc_rc)?;
+                }
+            }
+            check("rte_eth_dev_start", sys::rte_eth_dev_start(id))?;
+            if let Some(mbps) = rlimit_mbps {
+                if tx_queues > 1 {
+                    let rc = sys::rte_eth_set_queue_rate_limit(id, 0, mbps);
+                    if rc != 0 {
+                        eprintln!("dpdk: rte_eth_set_queue_rate_limit(port={id}, q=0, {mbps} Mbps) -> {rc}");
+                    }
+                }
+            }
+        }
+        Ok(Port {
+            id,
+            rx_queues,
+            tx_queues,
+            rss_hf,
+            _eal: PhantomData,
+            _not_sync: PhantomData,
+        })
+    }
+
     pub fn start_per_queue(
         eal: &'e Eal,
         id: u16,
@@ -1422,6 +1506,12 @@ impl<'e> TxQueue<'_, 'e> {
             1 => Ok(()),
             _ => Err(Mbuf { raw: NonNull::new(raw).unwrap(), _eal: PhantomData }),
         }
+    }
+
+    pub fn cn10k_info(&self) -> Option<Cn10kTxqInfo> {
+        let mut info = Cn10kTxqInfo::default();
+        let rc = unsafe { sys::dpdk_sys_cn10k_txq_inspect(self.port, self.queue, &mut info) };
+        if rc == 0 { Some(info) } else { None }
     }
 }
 

@@ -1,0 +1,80 @@
+=== BAR4/PEM0 RESTORE ===
+restored: []
+=== UNLOAD KMODS ===
+KMODS_UNLOADED_OK
+=== REBIND ETH0 ===
+	Speed: 100000Mb/s
+	Duplex: Full
+	Link detected: yes
+    inet 10.10.100.2/24 scope global eth0
+PING 10.10.100.1 (10.10.100.1) from 10.10.100.2 eth0: 56(84) bytes of data.
+64 bytes from 10.10.100.1: icmp_seq=1 ttl=64 time=0.449 ms
+64 bytes from 10.10.100.1: icmp_seq=2 ttl=64 time=0.198 ms
+64 bytes from 10.10.100.1: icmp_seq=3 ttl=64 time=0.183 ms
+
+--- 10.10.100.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2054ms
+rtt min/avg/max/mdev = 0.183/0.276/0.449/0.122 ms
+=== START REFLECTOR-RS IN TMUX REFL ===
+root      464717       1  0 22:42 ?        00:00:00 tmux new-session -d -s refl /root/bench/reflector-rs -l 3 -a 0002:01:00.2 --file-prefix=refl
+root      464718  464717 35 22:42 pts/0    00:00:00 /root/bench/reflector-rs -l 3 -a 0002:01:00.2 --file-prefix=refl
+--- tmux refl ---
+EAL: Detected CPU lcores: 24
+EAL: Detected NUMA nodes: 1
+EAL: Detected static linkage of DPDK
+EAL: Multi-process socket /var/run/dpdk/refl/mp_socket
+EAL: Selected IOVA mode 'VA'
+EAL: VFIO support initialized
+EAL: Using IOMMU type 1 (Type 1)
+CNXK: RoC Model: cn10ka_b0 (HW_PLATFORM)
+reflector running on port 0
+
+=== EDAC SNAPSHOT T0 (2026-11-29T06:47:07.558210+00:00) ===
+[HOST]
+mc0:ce=0:ue=0
+mc1:ce=0:ue=0
+mc2:ce=0:ue=0
+mc3:ce=0:ue=0
+mc4:ce=0:ue=0
+mc5:ce=0:ue=0
+mc6:ce=0:ue=0
+mc7:ce=0:ue=0
+[CARD]
+ea/ea0/ce_count=0
+ea/ea0/ue_count=62
+mc/mc0/ce_count=0
+mc/mc0/ue_count=0
+llc/llc0/ce_count=0
+llc/llc0/ue_count=0
+mdc/mdc0/ce_count=0
+mdc/mdc0/ue_count=0
+gic/gic0/ce_count=0
+gic/gic0/ue_count=0
+cpu_all/ce_count=0
+cpu_all/ue_count=0
+
+=== EDAC SNAPSHOT T1 (2026-11-29T06:47:29.792913+00:00, +22s) ===
+[HOST]
+mc0:ce=0:ue=0
+mc1:ce=0:ue=0
+mc2:ce=0:ue=0
+mc3:ce=0:ue=0
+mc4:ce=0:ue=0
+mc5:ce=0:ue=0
+mc6:ce=0:ue=0
+mc7:ce=0:ue=0
+[CARD]
+ea/ea0/ce_count=0
+ea/ea0/ue_count=62
+mc/mc0/ce_count=0
+mc/mc0/ue_count=0
+llc/llc0/ce_count=0
+llc/llc0/ue_count=0
+mdc/mdc0/ce_count=0
+mdc/mdc0/ue_count=0
+gic/gic0/ce_count=0
+gic/gic0/ue_count=0
+cpu_all/ce_count=0
+cpu_all/ue_count=0
+
+=== ZERO DELTA AUDIT (vs env_pre ea0/ue=62): host=True, card=True ===

@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" width="960" height="390">
+  <defs>
+    <marker id="arr-grey" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#8c96a4"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <style>
+      .f { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; }
+      .tag-g { font-size: 13px; font-weight: 700; fill: #64748b; }
+      .tag-b { font-size: 14px; font-weight: 700; fill: #1d4ed8; }
+      .lbl-g { font-size: 13px; font-weight: 600; fill: #475569; }
+      .sub-g { font-size: 11px; fill: #64748b; }
+      .lbl-b { font-size: 13px; font-weight: 700; fill: #0f172a; }
+      .sub-b { font-size: 11.5px; fill: #334155; }
+      .big { font-size: 20px; font-weight: 800; fill: #1d4ed8; }
+      .big-g { font-size: 16px; font-weight: 700; fill: #64748b; }
+      .box-g { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.5; rx: 8; }
+      .box-b { fill: #eff6ff; stroke: #1d4ed8; stroke-width: 2; rx: 8; }
+      .box-n { fill: #ffffff; stroke: #94a3b8; stroke-width: 1.5; rx: 8; }
+      .pill { fill: #dbeafe; stroke: #1d4ed8; stroke-width: 1.2; rx: 6; }
+    </style>
+  </defs>
+
+  <rect width="960" height="390" fill="#ffffff"/>
+
+  <!-- Top row: Legacy MRV-259 NC u1 + mbuf -->
+  <text x="32" y="42" class="f tag-g">MRV-259  NC u1 + mbuf</text>
+
+  <rect x="32" y="56" width="160" height="62" class="box-g"/>
+  <text x="112" y="83" text-anchor="middle" class="f lbl-g">BAR4 NC Ring</text>
+  <text x="112" y="102" text-anchor="middle" class="f sub-g">MT_NORMAL_NC (0x44)</text>
+
+  <line x1="192" y1="87" x2="238" y2="87" stroke="#8c96a4" stroke-width="2" marker-end="url(#arr-grey)"/>
+
+  <rect x="242" y="56" width="166" height="62" class="box-g"/>
+  <text x="325" y="83" text-anchor="middle" class="f lbl-g">u1_ldpq</text>
+  <text x="325" y="102" text-anchor="middle" class="f big-g">MLP = 1</text>
+
+  <line x1="408" y1="87" x2="454" y2="87" stroke="#8c96a4" stroke-width="2" marker-end="url(#arr-grey)"/>
+
+  <rect x="458" y="56" width="212" height="62" class="box-g"/>
+  <text x="564" y="83" text-anchor="middle" class="f lbl-g">eth_pool mbuf</text>
+  <text x="564" y="102" text-anchor="middle" class="f sub-g">alloc / copy / ICRC / free</text>
+
+  <line x1="670" y1="87" x2="716" y2="87" stroke="#8c96a4" stroke-width="2" marker-end="url(#arr-grey)"/>
+
+  <rect x="720" y="56" width="208" height="62" class="box-g"/>
+  <text x="824" y="83" text-anchor="middle" class="f lbl-g">NIX0 100GbE</text>
+  <text x="824" y="102" text-anchor="middle" class="f sub-g">rte_eth_tx_burst</text>
+
+  <!-- Subtle divider -->
+  <line x1="32" y1="146" x2="928" y2="146" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="6,6"/>
+
+  <!-- Bottom row: MRV-274 (MRV-272 Config) -->
+  <text x="32" y="180" class="f tag-b">MRV-274  NC adapt-u4 + 双缓冲 16 行 LMT-Hybrid</text>
+
+  <!-- Stage 1: BAR4 NC Ring -->
+  <rect x="32" y="198" width="150" height="148" class="box-n"/>
+  <text x="107" y="232" text-anchor="middle" class="f lbl-b">BAR4 NC Ring</text>
+  <text x="107" y="253" text-anchor="middle" class="f sub-b">MT_NORMAL_NC</text>
+  <text x="107" y="274" text-anchor="middle" class="f sub-g">0x44 · 0 snoop</text>
+  <rect x="48" y="294" width="118" height="36" fill="#f1f5f9" stroke="#cbd5e1" rx="6"/>
+  <text x="107" y="316" text-anchor="middle" class="f sub-b">4×16B 全格校验</text>
+
+  <line x1="182" y1="272" x2="218" y2="272" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#arr-blue)"/>
+
+  <!-- Stage 2: Adaptive u1 <-> u4_ldpq -->
+  <rect x="222" y="198" width="198" height="148" class="box-b"/>
+  <text x="321" y="224" text-anchor="middle" class="f lbl-b">命中自适应读流水</text>
+
+  <rect x="236" y="238" width="170" height="42" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" rx="6"/>
+  <text x="321" y="256" text-anchor="middle" class="f sub-b">空载 W=1：u1</text>
+  <text x="321" y="272" text-anchor="middle" class="f sub-g">k=1 直发 · 0 探空</text>
+
+  <rect x="236" y="290" width="170" height="44" class="pill"/>
+  <text x="321" y="310" text-anchor="middle" class="f big">MLP = 4</text>
+  <text x="321" y="327" text-anchor="middle" class="f sub-b">突发：8× ldp q</text>
+
+  <line x1="420" y1="272" x2="456" y2="272" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#arr-blue)"/>
+
+  <!-- Stage 3: Fused Reg + L2-hot Ring + HW CRC32 -->
+  <rect x="460" y="198" width="166" height="148" class="box-n"/>
+  <text x="543" y="232" text-anchor="middle" class="f lbl-b">每核私有 L2 环</text>
+  <text x="543" y="254" text-anchor="middle" class="f sub-b">寄存器融合 HW CRC32</text>
+  <text x="543" y="286" text-anchor="middle" class="f big">0 mbuf</text>
+  <text x="543" y="314" text-anchor="middle" class="f sub-g">2048 槽 · L2 热驻</text>
+  <text x="543" y="332" text-anchor="middle" class="f sub-g">无共享池竞争</text>
+
+  <line x1="626" y1="272" x2="662" y2="272" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#arr-blue)"/>
+
+  <!-- Stage 4: Double-Buffered 16-Line LMT-Hybrid -->
+  <rect x="666" y="198" width="262" height="148" class="box-b"/>
+  <text x="797" y="224" text-anchor="middle" class="f lbl-b">双缓冲 16 行 LMT-Hybrid</text>
+
+  <rect x="682" y="238" width="108" height="36" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5" rx="6"/>
+  <text x="736" y="261" text-anchor="middle" class="f sub-b">Bank A (0..15)</text>
+
+  <rect x="804" y="238" width="108" height="36" fill="#ffffff" stroke="#93c5fd" stroke-width="1.5" rx="6"/>
+  <text x="858" y="261" text-anchor="middle" class="f sub-b">Bank B (16..31)</text>
+
+  <rect x="678" y="284" width="238" height="50" class="pill"/>
+  <text x="797" y="304" text-anchor="middle" class="f lbl-b">62B IMM + SG1 df=1</text>
+  <text x="797" y="325" text-anchor="middle" class="f" style="font-size:16px;font-weight:800;fill:#1d4ed8">1× STEORL (K = 1..16)</text>
+</svg>

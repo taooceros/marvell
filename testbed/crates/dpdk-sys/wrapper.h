@@ -37,6 +37,7 @@ static inline uint8_t *dpdk_sys_mbuf_buf_addr(struct rte_mbuf *m) { return (uint
 static inline uint64_t dpdk_sys_mbuf_iova(const struct rte_mbuf *m) { return rte_pktmbuf_iova(m); }
 static inline uint16_t dpdk_sys_mbuf_default_buf_size(void) { return RTE_MBUF_DEFAULT_BUF_SIZE; }
 static inline unsigned int dpdk_sys_max_lcore(void) { return RTE_MAX_LCORE; }
+static inline unsigned int dpdk_sys_lcore_id(void) { return rte_lcore_id(); }
 static inline unsigned int dpdk_sys_mempool_in_use_count(const struct rte_mempool *mp) {
 	return rte_mempool_in_use_count(mp);
 }
@@ -183,6 +184,30 @@ dpdk_sys_eth_dev_configure_rss(uint16_t port_id, uint16_t nb_rx_q, uint16_t nb_t
 		conf.rx_adv_conf.rss_conf.rss_key_len = 0;
 		conf.rx_adv_conf.rss_conf.rss_hf = hf;
 	}
+	if (applied_hf)
+		*applied_hf = hf;
+	return rte_eth_dev_configure(port_id, nb_rx_q, nb_tx_q, &conf);
+}
+static inline int
+dpdk_sys_eth_dev_configure_rss_tx(uint16_t port_id, uint16_t nb_rx_q, uint16_t nb_tx_q,
+				  bool enable_rss, uint64_t tx_offloads, uint64_t *applied_hf)
+{
+	struct rte_eth_conf conf;
+	memset(&conf, 0, sizeof(conf));
+	uint64_t hf = 0;
+	if (enable_rss && nb_rx_q > 1) {
+		struct rte_eth_dev_info info;
+		int rc = rte_eth_dev_info_get(port_id, &info);
+		if (rc < 0)
+			return rc;
+		uint64_t want = RTE_ETH_RSS_NONFRAG_IPV4_UDP | RTE_ETH_RSS_IPV4;
+		hf = want & info.flow_type_rss_offloads;
+		conf.rxmode.mq_mode = RTE_ETH_MQ_RX_RSS;
+		conf.rx_adv_conf.rss_conf.rss_key = NULL;
+		conf.rx_adv_conf.rss_conf.rss_key_len = 0;
+		conf.rx_adv_conf.rss_conf.rss_hf = hf;
+	}
+	conf.txmode.offloads = tx_offloads;
 	if (applied_hf)
 		*applied_hf = hf;
 	return rte_eth_dev_configure(port_id, nb_rx_q, nb_tx_q, &conf);
@@ -1560,6 +1585,60 @@ dpdk_sys_cn10k_lmt_write_imm_raw(const struct dpdk_sys_cn10k_txq_info *info,
 	return dw_m1;
 }
 
+/* LMT-Hybrid for 62 B RoCEv2 UD header (`Eth14+IP20+UDP8+BTH12+DETH8`):
+ *   - words 0..1  (0..15)   : NIX_SEND_HDR_S (`sizem1 = 6`, `df = 1`, `total = 62 + pay_len`)
+ *   - word  2     (16..23)  : NIX_SEND_IMM_S (`subdc = 3`, `apad = 2`, `size = 62`)
+ *   - words 3..10 (24..87)  : 2 B apad + 62 B RoCEv2 header (`hdr64[0..7]`)
+ *   - word  11    (88..95)  : 8 B zero pad to 16 B subdescriptor boundary (byte 96)
+ *   - words 12..13 (96..111): NIX_SEND_SG_S (`segs = 1, df = 1, LDD`) -> `pay_iova` (`pay_len` B)
+ * Total SQE = 112 B (`dw_m1 = 6`, requires `NIX_MAXSQESZ_W16` via `MULTI_SEGS`).
+ */
+static inline void
+dpdk_sys_cn10k_lmt_write_hybrid_imm62_sg1(const struct dpdk_sys_cn10k_txq_info *info,
+					  uint16_t lmt_id, uint16_t line_idx,
+					  const uint64_t hdr64[8],
+					  uint64_t pay_iova, uint16_t pay_len)
+{
+	uint64_t *line = (uint64_t *)((uintptr_t)info->lmt_base +
+			 ((uint64_t)(lmt_id + line_idx) << 7));
+	uint64_t total = 62ULL + (uint64_t)pay_len;
+	line[0] = (info->send_hdr_w0 & 0xFFFFF00000000000ULL) | (6ULL << 40) | (1ULL << 19) | total;
+	line[1] = 0;
+	line[2] = (3ULL << 60) | (2ULL << 16) | 62ULL;
+	line[3] = hdr64[0];
+	line[4] = hdr64[1];
+	line[5] = hdr64[2];
+	line[6] = hdr64[3];
+	line[7] = hdr64[4];
+	line[8] = hdr64[5];
+	line[9] = hdr64[6];
+	line[10] = hdr64[7];
+	line[11] = 0;
+	line[12] = (4ULL << 60) | (1ULL << 48) | (uint64_t)pay_len;
+	line[13] = pay_iova;
+}
+
+/* Flush `1..=16` consecutive hardware LMT lines of uniform size `(dw_m1 + 1) * 16 B`
+ * using a single `STEORL` WITHOUT `dsb st` (caller double-buffers banks `0..15` / `16..31`
+ * and issues `dpdk_sys_cn10k_dsb_st()` immediately before firing the alternate bank).
+ */
+static inline void
+dpdk_sys_cn10k_lmt_flush_bank16_nodsb(const struct dpdk_sys_cn10k_txq_info *info,
+				      uint16_t lmt_id, uint16_t n_lines, uint8_t dw_m1)
+{
+	if (n_lines == 0)
+		return;
+	if (n_lines > 16)
+		n_lines = 16;
+	const uint64_t d = (uint64_t)(dw_m1 & 0x7u);
+	const uint64_t pa = info->io_addr | (d << 4);
+	const uint64_t all15 = (d * 0x0000049249249249ULL) << 19;
+	uint64_t mask = (n_lines == 1) ? 0ULL :
+			(((1ULL << (3u * (n_lines - 1u))) - 1ULL) << 19);
+	uint64_t data = (uint64_t)lmt_id | ((uint64_t)(n_lines - 1u) << 12) | (all15 & mask);
+	dpdk_sys_cn10k_lmt_steorl(data, pa);
+}
+
 /* Flush `1..=32` consecutive hardware LMT lines of uniform size `(dw_m1 + 1) * 16 B`
  * using 1 `STEORL` (`n <= 16`) or 2 back-to-back `STEORL`s (`17 <= n <= 32`) + `dsb st`.
  */
@@ -1787,6 +1866,8 @@ static inline void dpdk_sys_cn10k_dsb_st(void) {}
 static inline void dpdk_sys_cn10k_lmt_write_imm60_apad6(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint64_t h[6], uint64_t s, uint64_t t, uint16_t f) { (void)i;(void)l;(void)x;(void)h;(void)s;(void)t;(void)f; }
 static inline uint8_t dpdk_sys_cn10k_lmt_write_imm_raw(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint8_t *p, uint16_t len) { (void)i;(void)l;(void)x;(void)p;(void)len; return 0; }
 static inline void dpdk_sys_cn10k_lmt_flush_uniform(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t n, uint8_t d) { (void)i;(void)l;(void)n;(void)d; }
+static inline void dpdk_sys_cn10k_lmt_write_hybrid_imm62_sg1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint64_t h[8], uint64_t pi, uint16_t pl) { (void)i;(void)l;(void)x;(void)h;(void)pi;(void)pl; }
+static inline void dpdk_sys_cn10k_lmt_flush_bank16_nodsb(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t n, uint8_t d) { (void)i;(void)l;(void)n;(void)d; }
 static inline int dpdk_sys_sso_init_ordered(uint8_t *d, uint8_t q, uint8_t p, uint32_t e, uint32_t *mq, uint32_t *mp) { (void)d;(void)q;(void)p;(void)e;(void)mq;(void)mp; return -1; }
 static inline uint64_t dpdk_sys_sso_hws_base(uint8_t d, uint8_t p) { (void)d;(void)p; return 0; }
 static inline uint16_t dpdk_sys_sso_enqueue_one(uint8_t d, uint8_t p, uint8_t q, uint8_t o, uint8_t s, uint32_t f, uint64_t u) { (void)d;(void)p;(void)q;(void)o;(void)s;(void)f;(void)u; return 0; }

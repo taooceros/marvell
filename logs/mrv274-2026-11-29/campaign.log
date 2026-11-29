@@ -1,0 +1,378 @@
+[OK   1] kv 4mixed    nc_mrv272  H=4 get64  W=512 r=0 |  26.28 Mrps p50=19.21 p99=23.55 hrtt=6.13us | lmtK=16.0 u4= 100% b4e=0.83 exl=10.23 pf=0/0 GHz=3.90
+[OK   2] kv 4mixed    nc_mrv272  H=4 get256 W=512 r=0 |  18.56 Mrps p50=27.15 p99=33.25 hrtt=9.64us | lmtK=16.0 u4= 100% b4e=1.12 exl=13.10 pf=0/0 GHz=3.90
+[OK   3] kv 4mixed    nc_mrv272  H=1 get64  W=  1 r=0 |   0.21 Mrps p50= 4.74 p99= 4.89 hrtt=0.98us | lmtK= 1.0 u4=   0% b4e=583.22 exl=11.89 pf=0/0 GHz=3.90
+[OK   4] kv 4mixed    nc_mrv272  H=1 get256 W=  1 r=0 |   0.20 Mrps p50= 4.93 p99= 5.12 hrtt=1.10us | lmtK= 1.0 u4=   0% b4e=606.18 exl=15.94 pf=0/0 GHz=3.89
+[OK   5] kv 4mixed    wb_lmt     H=4 get64  W=512 r=0 |  29.73 Mrps p50=16.62 p99=21.25 hrtt=4.64us | lmtK=15.9 u4=   0% b4e=1.68 exl=9.90 pf=0/0 GHz=3.90
+[OK   6] kv 4mixed    wb_lmt     H=4 get256 W=512 r=0 |  23.51 Mrps p50=21.15 p99=26.65 hrtt=6.89us | lmtK=15.9 u4=   0% b4e=2.08 exl=13.24 pf=0/0 GHz=3.89
+[OK   7] kv 4mixed    wb_lmt     H=1 get64  W=  1 r=0 |   0.21 Mrps p50= 4.72 p99= 4.88 hrtt=0.98us | lmtK= 1.0 u4=   0% b4e=1303.83 exl=14.09 pf=0/0 GHz=3.90
+[OK   8] kv 4mixed    wb_lmt     H=1 get256 W=  1 r=0 |   0.20 Mrps p50= 4.92 p99= 5.08 hrtt=1.10us | lmtK= 1.0 u4=   0% b4e=1350.61 exl=19.95 pf=0/0 GHz=3.90
+[RETRY 1] kv 4mixed    wb_mbuf    H=4 get64  W=512 r=0 |  23.93 Mrps p50=20.55 p99=25.65 hrtt=6.38us | lmtK= 0.0 u4=   0% b4e=8.27 exl=11.06 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK   9] kv 4mixed    wb_mbuf    H=4 get64  W=512 r=0 |  23.95 Mrps p50=20.55 p99=25.75 hrtt=6.68us | lmtK= 0.0 u4=   0% b4e=2.07 exl=11.30 pf=0/0 GHz=3.90
+[OK  10] kv 4mixed    wb_mbuf    H=4 get256 W=512 r=0 |  17.14 Mrps p50=29.25 p99=36.05 hrtt=9.41us | lmtK= 0.0 u4=   0% b4e=2.73 exl=18.79 pf=0/0 GHz=3.89
+[OK  11] kv 4mixed    wb_mbuf    H=1 get64  W=  1 r=0 |   0.20 Mrps p50= 4.80 p99= 4.95 hrtt=0.98us | lmtK= 0.0 u4=   0% b4e=1308.60 exl=13.62 pf=0/0 GHz=3.89
+[OK  12] kv 4mixed    wb_mbuf    H=1 get256 W=  1 r=0 |   0.19 Mrps p50= 5.00 p99= 5.17 hrtt=1.08us | lmtK= 0.0 u4=   0% b4e=1576.68 exl=23.06 pf=0/0 GHz=3.89
+[RETRY 1] kv split_4_4 nc_mrv272  H=4 get64  W=512 r=0 |  40.93 Mrps p50=11.91 p99=16.07 hrtt=1.10us | lmtK= 3.4 u4=  71% b4e=5.48 exl=11.57 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  13] kv split_4_4 nc_mrv272  H=4 get64  W=512 r=0 |  41.02 Mrps p50=11.95 p99=16.09 hrtt=1.10us | lmtK= 3.4 u4=  72% b4e=2.22 exl=11.51 pf=0/0 GHz=3.88
+[RETRY 1] kv split_4_4 nc_mrv272  H=4 get256 W=512 r=0 |  35.13 Mrps p50=13.94 p99=17.36 hrtt=4.64us | lmtK=15.9 u4= 100% b4e=4.76 exl=15.33 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  14] kv split_4_4 nc_mrv272  H=4 get256 W=512 r=0 |  35.12 Mrps p50=13.96 p99=17.39 hrtt=4.79us | lmtK=15.9 u4= 100% b4e=1.09 exl=15.32 pf=0/0 GHz=3.89
+[OK  15] kv split_4_4 nc_mrv272  H=1 get64  W=  1 r=0 |   0.21 Mrps p50= 4.72 p99= 4.91 hrtt=1.04us | lmtK= 1.0 u4=   0% b4e=1038.96 exl=12.42 pf=0/0 GHz=3.89
+[OK  16] kv split_4_4 nc_mrv272  H=1 get256 W=  1 r=0 |   0.20 Mrps p50= 4.92 p99= 5.08 hrtt=1.11us | lmtK= 1.0 u4=   0% b4e=1060.17 exl=18.02 pf=0/0 GHz=3.89
+[OK  17] kv split_4_4 wb_lmt     H=4 get64  W=512 r=0 |  13.27 Mrps p50=38.65 p99=50.25 hrtt=33.55us | lmtK= 1.4 u4=   0% b4e=28.31 exl=15.18 pf=0/0 GHz=3.90
+[OK  18] kv split_4_4 wb_lmt     H=4 get256 W=512 r=0 |  11.33 Mrps p50=54.95 p99=64.55 hrtt=45.35us | lmtK= 3.8 u4=   0% b4e=34.81 exl=20.70 pf=0/0 GHz=3.90
+[OK  19] kv split_4_4 wb_lmt     H=1 get64  W=  1 r=0 |   0.21 Mrps p50= 4.71 p99= 4.89 hrtt=1.04us | lmtK= 1.0 u4=   0% b4e=2900.03 exl=14.60 pf=0/0 GHz=3.90
+[OK  20] kv split_4_4 wb_lmt     H=1 get256 W=  1 r=0 |   0.20 Mrps p50= 4.93 p99= 5.11 hrtt=1.16us | lmtK= 1.0 u4=   0% b4e=3017.62 exl=21.49 pf=0/0 GHz=3.89
+[OK  21] kv split_4_4 wb_mbuf    H=4 get64  W=512 r=0 |  30.40 Mrps p50=16.21 p99=21.05 hrtt=4.33us | lmtK= 0.0 u4=   0% b4e=6.60 exl=20.10 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_4 wb_mbuf    H=4 get256 W=512 r=0 |  21.12 Mrps p50=23.55 p99=29.55 hrtt=10.59us | lmtK= 0.0 u4=   0% b4e=20.94 exl=26.86 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 2] kv split_4_4 wb_mbuf    H=4 get256 W=512 r=0 |  21.11 Mrps p50=23.45 p99=29.55 hrtt=10.29us | lmtK= 0.0 u4=   0% b4e=20.89 exl=26.90 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=2', 'client.lost=2']
+[RETRY 3] kv split_4_4 wb_mbuf    H=4 get256 W=512 r=0 |  21.11 Mrps p50=23.55 p99=29.65 hrtt=10.44us | lmtK= 0.0 u4=   0% b4e=20.84 exl=26.89 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  22] kv split_4_4 wb_mbuf    H=4 get256 W=512 r=0 |  21.13 Mrps p50=23.55 p99=29.55 hrtt=10.41us | lmtK= 0.0 u4=   0% b4e=5.05 exl=26.76 pf=0/0 GHz=3.89
+[OK  23] kv split_4_4 wb_mbuf    H=1 get64  W=  1 r=0 |   0.19 Mrps p50= 5.07 p99= 5.29 hrtt=0.98us | lmtK= 0.0 u4=   0% b4e=3057.67 exl=23.05 pf=0/0 GHz=3.89
+[OK  24] kv split_4_4 wb_mbuf    H=1 get256 W=  1 r=0 |   0.19 Mrps p50= 5.26 p99= 5.50 hrtt=1.14us | lmtK= 0.0 u4=   0% b4e=3184.15 exl=34.82 pf=0/0 GHz=3.89
+[OK  25] kv split_4_8 nc_mrv272  H=4 get64  W=512 r=0 |  21.39 Mrps p50=23.95 p99=26.05 hrtt=18.46us | lmtK= 1.1 u4=   5% b4e=13.85 exl=13.30 pf=0/0 GHz=3.90
+[OK  26] kv split_4_8 nc_mrv272  H=4 get256 W=512 r=0 |  21.82 Mrps p50=25.05 p99=34.85 hrtt=14.85us | lmtK= 2.6 u4=  64% b4e=10.79 exl=15.80 pf=0/0 GHz=3.88
+[RETRY 1] kv split_4_8 wb_lmt     H=4 get64  W=512 r=0 |  13.18 Mrps p50=38.65 p99=50.35 hrtt=33.65us | lmtK= 1.0 u4=   0% b4e=122.15 exl=15.16 pf=0/0 GHz=3.89 errs=['client.rc=2', 'client.lost=1']
+[RETRY 2] kv split_4_8 wb_lmt     H=4 get64  W=512 r=0 |  13.16 Mrps p50=38.75 p99=50.45 hrtt=33.65us | lmtK= 1.0 u4=   0% b4e=123.38 exl=15.17 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  27] kv split_4_8 wb_lmt     H=4 get64  W=512 r=0 |  13.16 Mrps p50=38.75 p99=50.45 hrtt=33.65us | lmtK= 1.0 u4=   0% b4e=71.87 exl=15.15 pf=0/0 GHz=3.88
+[OK  28] kv split_4_8 wb_lmt     H=4 get256 W=512 r=0 |  11.83 Mrps p50=51.25 p99=64.05 hrtt=41.65us | lmtK= 3.1 u4=   0% b4e=92.05 exl=20.88 pf=0/0 GHz=3.89
+[OK  29] kv split_4_8 wb_mbuf    H=4 get64  W=512 r=0 |  13.14 Mrps p50=38.95 p99=50.05 hrtt=33.65us | lmtK= 0.0 u4=   0% b4e=47.35 exl=22.38 pf=0/0 GHz=3.90
+[OK  30] kv split_4_8 wb_mbuf    H=4 get256 W=512 r=0 |  10.43 Mrps p50=57.55 p99=77.35 hrtt=46.05us | lmtK= 0.0 u4=   0% b4e=73.83 exl=30.48 pf=0/0 GHz=3.90
+[OK  31] kv split_8_8 nc_mrv272  H=4 get64  W=512 r=0 |  23.75 Mrps p50=21.45 p99=23.65 hrtt=16.14us | lmtK= 1.2 u4=  15% b4e=12.13 exl=13.55 pf=0/0 GHz=3.88
+[OK  32] kv split_8_8 nc_mrv272  H=4 get256 W=512 r=0 |  21.79 Mrps p50=24.85 p99=34.95 hrtt=15.28us | lmtK= 2.8 u4=  67% b4e=11.04 exl=16.07 pf=0/0 GHz=3.90
+[OK  33] kv split_8_8 wb_lmt     H=4 get64  W=512 r=0 |  13.06 Mrps p50=38.95 p99=42.55 hrtt=34.35us | lmtK= 1.1 u4=   0% b4e=73.90 exl=15.50 pf=0/0 GHz=3.87
+[OK  34] kv split_8_8 wb_lmt     H=4 get256 W=512 r=0 |  11.92 Mrps p50=50.85 p99=64.55 hrtt=41.75us | lmtK= 3.3 u4=   0% b4e=75.50 exl=21.12 pf=0/0 GHz=3.89
+[OK  35] kv split_8_8 wb_mbuf    H=4 get64  W=512 r=0 |  13.10 Mrps p50=39.15 p99=45.15 hrtt=34.25us | lmtK= 0.0 u4=   0% b4e=47.72 exl=23.12 pf=0/0 GHz=3.90
+[RETRY 1] kv split_8_8 wb_mbuf    H=4 get256 W=512 r=0 |  10.19 Mrps p50=57.85 p99=77.85 hrtt=46.55us | lmtK= 0.0 u4=   0% b4e=143.49 exl=31.16 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  36] kv split_8_8 wb_mbuf    H=4 get256 W=512 r=0 |  10.20 Mrps p50=57.85 p99=77.95 hrtt=46.85us | lmtK= 0.0 u4=   0% b4e=78.34 exl=31.14 pf=0/0 GHz=3.90
+[OK  37] kv 4mixed    nc_u1_lmt  H=4 get64  W=512 r=0 |  22.25 Mrps p50=22.75 p99=27.15 hrtt=7.75us | lmtK=16.0 u4=   0% b4e=0.67 exl=10.08 pf=0/0 GHz=3.89
+[OK  38] kv 4mixed    nc_u1_lmt  H=4 get256 W=512 r=0 |  16.30 Mrps p50=30.85 p99=37.05 hrtt=10.84us | lmtK=16.0 u4=   0% b4e=1.12 exl=13.20 pf=0/0 GHz=3.88
+[RETRY 1] kv split_4_4 nc_u1_lmt  H=4 get64  W=512 r=0 |  40.57 Mrps p50=12.06 p99=16.05 hrtt=1.10us | lmtK=14.0 u4=   0% b4e=4.83 exl=11.58 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  39] kv split_4_4 nc_u1_lmt  H=4 get64  W=512 r=0 |  40.63 Mrps p50=12.09 p99=16.05 hrtt=1.10us | lmtK=14.1 u4=   0% b4e=1.77 exl=11.56 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_4 nc_u1_lmt  H=4 get256 W=512 r=0 |  27.52 Mrps p50=18.02 p99=21.45 hrtt=9.93us | lmtK=16.0 u4=   0% b4e=5.44 exl=15.50 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  40] kv split_4_4 nc_u1_lmt  H=4 get256 W=512 r=0 |  27.50 Mrps p50=18.02 p99=21.45 hrtt=9.95us | lmtK=16.0 u4=   0% b4e=1.32 exl=15.49 pf=0/0 GHz=3.90
+[OK  41] kv 4mixed    nc_u1_lmt  H=1 get64  W=  1 r=0 |   0.20 Mrps p50= 4.79 p99= 4.93 hrtt=0.99us | lmtK= 1.0 u4=   0% b4e=236.82 exl=12.01 pf=0/0 GHz=3.90
+[OK  42] kv 4mixed    nc_u1_lmt  H=1 get256 W=  1 r=0 |   0.20 Mrps p50= 4.97 p99= 5.21 hrtt=1.10us | lmtK= 1.0 u4=   0% b4e=242.52 exl=16.26 pf=0/0 GHz=3.90
+[OK  43] kv 4mixed    nc_vec4    H=4 get64  W=512 r=0 |  25.11 Mrps p50=19.96 p99=24.15 hrtt=6.57us | lmtK=15.9 u4= 100% b4e=0.81 exl=9.93 pf=0/0 GHz=3.88
+[RETRY 1] kv 4mixed    nc_vec4    H=4 get256 W=512 r=0 |  18.36 Mrps p50=27.35 p99=33.45 hrtt=9.76us | lmtK=16.0 u4= 100% b4e=4.87 exl=12.76 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  44] kv 4mixed    nc_vec4    H=4 get256 W=512 r=0 |  18.36 Mrps p50=27.45 p99=33.45 hrtt=9.90us | lmtK=16.0 u4= 100% b4e=1.21 exl=12.77 pf=0/0 GHz=3.88
+[OK  45] kv split_4_4 nc_vec4    H=4 get64  W=512 r=0 |  40.81 Mrps p50=12.01 p99=16.14 hrtt=1.10us | lmtK= 3.4 u4=  72% b4e=2.15 exl=11.15 pf=0/0 GHz=3.90
+[OK  46] kv split_4_4 nc_vec4    H=4 get256 W=512 r=0 |  34.86 Mrps p50=14.06 p99=17.62 hrtt=4.80us | lmtK=15.8 u4= 100% b4e=1.05 exl=14.84 pf=0/0 GHz=3.90
+[OK  47] kv 4mixed    nc_u1_mbuf H=4 get64  W=512 r=0 |  18.14 Mrps p50=27.95 p99=33.45 hrtt=9.89us | lmtK= 0.0 u4=   0% b4e=0.97 exl=12.32 pf=0/0 GHz=3.88
+[OK  48] kv 4mixed    nc_u1_mbuf H=4 get256 W=512 r=0 |  12.93 Mrps p50=38.15 p99=46.25 hrtt=14.46us | lmtK= 0.0 u4=   0% b4e=1.25 exl=18.96 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_4 nc_u1_mbuf H=4 get64  W=512 r=0 |  22.81 Mrps p50=21.75 p99=26.55 hrtt=10.31us | lmtK= 0.0 u4=   0% b4e=6.57 exl=20.50 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  49] kv split_4_4 nc_u1_mbuf H=4 get64  W=512 r=0 |  22.82 Mrps p50=21.85 p99=26.55 hrtt=10.45us | lmtK= 0.0 u4=   0% b4e=1.61 exl=20.52 pf=0/0 GHz=3.90
+[OK  50] kv split_4_4 nc_u1_mbuf H=4 get256 W=512 r=0 |  14.27 Mrps p50=35.05 p99=41.65 hrtt=22.65us | lmtK= 0.0 u4=   0% b4e=2.81 exl=27.13 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_8 nc_u1_mbuf H=4 get64  W=512 r=0 |  36.21 Mrps p50=13.44 p99=20.25 hrtt=1.91us | lmtK= 0.0 u4=   0% b4e=8.49 exl=20.41 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 2] kv split_4_8 nc_u1_mbuf H=4 get64  W=512 r=0 |  36.22 Mrps p50=13.45 p99=20.25 hrtt=1.91us | lmtK= 0.0 u4=   0% b4e=8.90 exl=20.37 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  51] kv split_4_8 nc_u1_mbuf H=4 get64  W=512 r=0 |  36.24 Mrps p50=13.46 p99=20.25 hrtt=1.91us | lmtK= 0.0 u4=   0% b4e=2.29 exl=20.30 pf=0/0 GHz=3.89
+[RETRY 1] kv split_4_8 nc_u1_mbuf H=4 get256 W=512 r=0 |  26.76 Mrps p50=18.00 p99=27.25 hrtt=4.54us | lmtK= 0.0 u4=   0% b4e=14.52 exl=27.87 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=2', 'client.lost=2']
+[OK  52] kv split_4_8 nc_u1_mbuf H=4 get256 W=512 r=0 |  26.79 Mrps p50=18.04 p99=27.35 hrtt=4.53us | lmtK= 0.0 u4=   0% b4e=2.85 exl=27.71 pf=0/0 GHz=3.90
+[OK  53] kv 4mixed    sdp_fair   H=4 get64  W=512 r=0 |  15.12 Mrps p50=33.55 p99=40.95 hrtt=16.41us | lmtK= 0.0 u4=   0% b4e=0.00 exl=20.14 pf=0/0 GHz=3.90
+[OK  54] kv 4mixed    sdp_fair   H=4 get256 W=512 r=0 |  13.17 Mrps p50=37.95 p99=46.55 hrtt=20.15us | lmtK= 0.0 u4=   0% b4e=0.00 exl=30.39 pf=0/0 GHz=3.90
+[OK  55] kv 4mixed    sdp_fair   H=1 get64  W=  1 r=0 |   0.10 Mrps p50= 9.52 p99=10.87 hrtt=5.08us | lmtK= 0.0 u4=   0% b4e=0.00 exl=37.00 pf=0/0 GHz=3.90
+[OK  56] kv 4mixed    sdp_fair   H=1 get256 W=  1 r=0 |   0.10 Mrps p50= 9.61 p99=11.12 hrtt=5.14us | lmtK= 0.0 u4=   0% b4e=0.00 exl=42.17 pf=0/0 GHz=3.90
+[OK  57] mc 4mixed    nc_mrv272  H=1 get8   W=  1 r=0 |   0.19 Mrps p50= 5.00 p99= 5.25 hrtt=1.28us | lmtK= 1.0 u4=   0% b4e=250.23 exl=11.36 pf=0/0 GHz=3.90
+[OK  58] mc 4mixed    nc_mrv272  H=1 get8   W=512 r=0 |   3.75 Mrps p50=135.55 p99=167.65 hrtt=129.65us | lmtK= 4.0 u4=  75% b4e=21.23 exl=10.43 pf=0/0 GHz=3.90
+[RETRY 1] mc 4mixed    nc_mrv272  H=4 get8   W=512 r=0 |  14.48 Mrps p50=34.65 p99=40.45 hrtt=26.75us | lmtK=10.7 u4=  94% b4e=3.14 exl=9.86 pf=8/0 GHz=3.88 errs=['host.minor_pf=8']
+[OK  59] mc 4mixed    nc_mrv272  H=4 get8   W=512 r=0 |  14.59 Mrps p50=34.55 p99=38.45 hrtt=26.45us | lmtK=10.7 u4=  94% b4e=3.11 exl=9.83 pf=0/0 GHz=3.89
+[RETRY 1] mc 4mixed    wb_lmt     H=1 get8   W=  1 r=0 |   0.20 Mrps p50= 5.00 p99= 5.22 hrtt=1.27us | lmtK= 1.0 u4=   0% b4e=1345.96 exl=12.13 pf=1/0 GHz=3.89 errs=['host.minor_pf=1']
+[OK  60] mc 4mixed    wb_lmt     H=1 get8   W=  1 r=0 |   0.20 Mrps p50= 5.00 p99= 5.22 hrtt=1.27us | lmtK= 1.0 u4=   0% b4e=1349.02 exl=12.73 pf=0/0 GHz=3.90
+[OK  61] mc 4mixed    wb_lmt     H=1 get8   W=512 r=0 |   3.45 Mrps p50=153.75 p99=166.65 hrtt=147.25us | lmtK= 5.6 u4=   0% b4e=85.94 exl=11.49 pf=0/0 GHz=3.90
+[RETRY 1] mc 4mixed    wb_lmt     H=4 get8   W=512 r=0 |  14.67 Mrps p50=34.25 p99=38.85 hrtt=26.25us | lmtK=15.8 u4=   0% b4e=9.33 exl=10.13 pf=24/0 GHz=3.89 errs=['host.minor_pf=24']
+[RETRY 2] mc 4mixed    wb_lmt     H=4 get8   W=512 r=0 |  14.97 Mrps p50=33.45 p99=37.55 hrtt=24.85us | lmtK=15.7 u4=   0% b4e=18.82 exl=10.14 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=3', 'client.lost=3']
+[OK  62] mc 4mixed    wb_lmt     H=4 get8   W=512 r=0 |  14.83 Mrps p50=33.95 p99=37.15 hrtt=26.15us | lmtK=15.8 u4=   0% b4e=9.16 exl=10.14 pf=0/0 GHz=3.90
+[OK  63] mc 4mixed    wb_mbuf    H=1 get8   W=  1 r=0 |   0.19 Mrps p50= 5.05 p99= 5.29 hrtt=1.29us | lmtK= 0.0 u4=   0% b4e=1349.56 exl=12.86 pf=0/0 GHz=3.90
+[OK  64] mc 4mixed    wb_mbuf    H=1 get8   W=512 r=0 |   3.47 Mrps p50=152.85 p99=166.15 hrtt=146.35us | lmtK= 0.0 u4=   0% b4e=59.66 exl=11.90 pf=0/0 GHz=3.90
+[RETRY 1] mc 4mixed    wb_mbuf    H=4 get8   W=512 r=0 |  14.69 Mrps p50=34.25 p99=37.85 hrtt=23.25us | lmtK= 0.0 u4=   0% b4e=7.01 exl=10.83 pf=16/0 GHz=3.90 errs=['host.minor_pf=16']
+[OK  65] mc 4mixed    wb_mbuf    H=4 get8   W=512 r=0 |  14.81 Mrps p50=33.95 p99=37.25 hrtt=22.85us | lmtK= 0.0 u4=   0% b4e=6.79 exl=10.85 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 nc_mrv272  H=4 get8   W=512 r=0 |  14.66 Mrps p50=34.25 p99=38.75 hrtt=26.75us | lmtK=10.7 u4=  94% b4e=11.93 exl=10.29 pf=12/0 GHz=3.89 errs=['host.minor_pf=12']
+[RETRY 2] mc split_4_4 nc_mrv272  H=4 get8   W=512 r=0 |  14.73 Mrps p50=33.95 p99=37.75 hrtt=26.35us | lmtK=10.7 u4=  94% b4e=11.72 exl=10.28 pf=34/0 GHz=3.89 errs=['host.minor_pf=34']
+[RETRY 3] mc split_4_4 nc_mrv272  H=4 get8   W=512 r=0 |  14.73 Mrps p50=33.95 p99=37.75 hrtt=26.15us | lmtK=10.7 u4=  94% b4e=18.83 exl=10.28 pf=0/0 GHz=3.88 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  66] mc split_4_4 nc_mrv272  H=4 get8   W=512 r=0 |  14.78 Mrps p50=33.95 p99=36.65 hrtt=26.65us | lmtK=10.7 u4=  94% b4e=11.65 exl=10.29 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 wb_lmt     H=4 get8   W=512 r=0 |  14.70 Mrps p50=34.05 p99=37.05 hrtt=26.95us | lmtK=15.9 u4=   0% b4e=51.33 exl=11.22 pf=5/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1', 'host.minor_pf=5']
+[OK  67] mc split_4_4 wb_lmt     H=4 get8   W=512 r=0 |  14.79 Mrps p50=33.85 p99=37.95 hrtt=26.45us | lmtK=15.9 u4=   0% b4e=31.26 exl=11.21 pf=0/0 GHz=3.89
+[RETRY 1] mc split_4_4 wb_mbuf    H=4 get8   W=512 r=0 |  14.62 Mrps p50=34.35 p99=40.35 hrtt=24.75us | lmtK= 0.0 u4=   0% b4e=18.00 exl=17.31 pf=52/0 GHz=3.88 errs=['host.minor_pf=52']
+[OK  68] mc split_4_4 wb_mbuf    H=4 get8   W=512 r=0 |  14.80 Mrps p50=34.05 p99=38.25 hrtt=24.65us | lmtK= 0.0 u4=   0% b4e=17.48 exl=17.29 pf=0/0 GHz=3.90
+[OK  69] mc split_8_8 nc_mrv272  H=8 get8   W=512 r=0 |  28.08 Mrps p50=17.29 p99=21.45 hrtt=7.89us | lmtK= 9.5 u4=  93% b4e=12.25 exl=10.73 pf=0/0 GHz=3.88
+[RETRY 1] mc split_8_8 nc_mrv272  bm0 H=8 get8   W=512 r=0 |  18.89 Mrps p50=27.05 p99=28.65 hrtt=22.45us | lmtK= 1.0 u4=   1% b4e=26.20 exl=11.62 pf=0/0 GHz=3.86 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  70] mc split_8_8 nc_mrv272  bm0 H=8 get8   W=512 r=0 |  18.88 Mrps p50=27.05 p99=28.65 hrtt=22.65us | lmtK= 1.0 u4=   1% b4e=14.81 exl=11.71 pf=0/0 GHz=3.86
+[RETRY 1] mc split_8_8 wb_lmt     H=8 get8   W=512 r=0 |  27.98 Mrps p50=17.20 p99=21.45 hrtt=7.58us | lmtK=13.7 u4=   0% b4e=54.02 exl=11.66 pf=0/0 GHz=3.88 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 2] mc split_8_8 wb_lmt     H=8 get8   W=512 r=0 |  27.95 Mrps p50=17.21 p99=21.65 hrtt=7.71us | lmtK=13.8 u4=   0% b4e=53.46 exl=11.58 pf=0/0 GHz=3.88 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  71] mc split_8_8 wb_lmt     H=8 get8   W=512 r=0 |  28.04 Mrps p50=17.18 p99=21.55 hrtt=7.68us | lmtK=13.7 u4=   0% b4e=38.54 exl=11.57 pf=0/0 GHz=3.88
+[RETRY 1] mc split_8_8 wb_lmt     bm0 H=8 get8   W=512 r=0 |  13.04 Mrps p50=39.05 p99=41.15 hrtt=34.95us | lmtK= 1.0 u4=   0% b4e=63.06 exl=13.54 pf=3/0 GHz=3.88 errs=['host.minor_pf=3']
+[RETRY 2] mc split_8_8 wb_lmt     bm0 H=8 get8   W=512 r=0 |  13.05 Mrps p50=39.05 p99=41.15 hrtt=34.95us | lmtK= 1.0 u4=   0% b4e=63.06 exl=13.39 pf=2/0 GHz=3.88 errs=['host.minor_pf=2']
+[OK  72] mc split_8_8 wb_lmt     bm0 H=8 get8   W=512 r=0 |  13.05 Mrps p50=39.05 p99=41.15 hrtt=34.95us | lmtK= 1.0 u4=   0% b4e=63.46 exl=13.36 pf=0/0 GHz=3.87
+[OK  73] mc split_8_8 wb_mbuf    H=8 get8   W=512 r=0 |  25.16 Mrps p50=19.75 p99=25.65 hrtt=8.20us | lmtK= 0.0 u4=   0% b4e=22.40 exl=18.15 pf=0/0 GHz=3.88
+[RETRY 1] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=0 |  17.27 Mrps p50=24.25 p99=41.25 hrtt=18.89us | lmtK= 0.0 u4=   0% b4e=54.17 exl=18.91 pf=5/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1', 'host.minor_pf=5']
+[RETRY 2] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=0 |  16.71 Mrps p50=24.75 p99=41.15 hrtt=19.39us | lmtK= 0.0 u4=   0% b4e=55.93 exl=19.04 pf=3/0 GHz=3.87 errs=['client.rc=2', 'phy.rx_crc_err=2', 'client.lost=2', 'host.minor_pf=3']
+[RETRY 3] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=0 |  17.01 Mrps p50=24.55 p99=41.15 hrtt=19.23us | lmtK= 0.0 u4=   0% b4e=19.11 exl=19.06 pf=1/0 GHz=3.89 errs=['host.minor_pf=1']
+[OK  74] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=0 |  16.41 Mrps p50=25.25 p99=41.35 hrtt=19.82us | lmtK= 0.0 u4=   0% b4e=21.26 exl=19.10 pf=0/0 GHz=3.88
+[RETRY 1] mc 4mixed    nc_u1_lmt  H=4 get8   W=512 r=0 |  14.64 Mrps p50=34.35 p99=40.35 hrtt=24.85us | lmtK=16.0 u4=   0% b4e=2.56 exl=9.71 pf=14/0 GHz=3.88 errs=['host.minor_pf=14']
+[OK  75] mc 4mixed    nc_u1_lmt  H=4 get8   W=512 r=0 |  14.78 Mrps p50=34.05 p99=38.85 hrtt=24.35us | lmtK=16.0 u4=   0% b4e=2.64 exl=9.64 pf=0/0 GHz=3.89
+[RETRY 1] mc split_4_4 nc_u1_lmt  H=4 get8   W=512 r=0 |  14.67 Mrps p50=34.25 p99=37.65 hrtt=26.75us | lmtK=16.0 u4=   0% b4e=7.91 exl=10.28 pf=10/0 GHz=3.90 errs=['host.minor_pf=10']
+[OK  76] mc split_4_4 nc_u1_lmt  H=4 get8   W=512 r=0 |  14.77 Mrps p50=33.95 p99=38.65 hrtt=26.45us | lmtK=16.0 u4=   0% b4e=7.97 exl=10.31 pf=0/0 GHz=3.89
+[OK  77] mc 4mixed    nc_u1_lmt  H=1 get8   W=  1 r=0 |   0.19 Mrps p50= 5.04 p99= 5.30 hrtt=1.28us | lmtK= 1.0 u4=   0% b4e=254.09 exl=9.06 pf=0/0 GHz=3.90
+[RETRY 1] mc 4mixed    nc_vec4    H=4 get8   W=512 r=0 |  14.71 Mrps p50=34.05 p99=40.05 hrtt=26.05us | lmtK=10.7 u4=  94% b4e=2.98 exl=9.37 pf=32/0 GHz=3.89 errs=['host.minor_pf=32']
+[OK  78] mc 4mixed    nc_vec4    H=4 get8   W=512 r=0 |  14.76 Mrps p50=34.05 p99=38.75 hrtt=25.85us | lmtK=10.7 u4=  94% b4e=2.77 exl=9.38 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 nc_vec4    H=4 get8   W=512 r=0 |  14.66 Mrps p50=34.25 p99=37.55 hrtt=26.65us | lmtK=10.7 u4=  94% b4e=11.97 exl=9.81 pf=13/0 GHz=3.90 errs=['host.minor_pf=13']
+[OK  79] mc split_4_4 nc_vec4    H=4 get8   W=512 r=0 |  14.73 Mrps p50=33.95 p99=39.45 hrtt=26.45us | lmtK=10.7 u4=  94% b4e=11.76 exl=9.81 pf=0/0 GHz=3.88
+[RETRY 1] mc 4mixed    nc_u1_mbuf H=4 get8   W=512 r=0 |  14.64 Mrps p50=34.25 p99=39.05 hrtt=21.65us | lmtK= 0.0 u4=   0% b4e=1.49 exl=10.11 pf=1/0 GHz=3.90 errs=['host.minor_pf=1']
+[OK  80] mc 4mixed    nc_u1_mbuf H=4 get8   W=512 r=0 |  14.81 Mrps p50=33.95 p99=38.55 hrtt=21.45us | lmtK= 0.0 u4=   0% b4e=1.51 exl=10.19 pf=0/0 GHz=3.90
+[OK  81] mc split_4_4 nc_u1_mbuf H=4 get8   W=512 r=0 |  14.74 Mrps p50=34.05 p99=39.75 hrtt=24.45us | lmtK= 0.0 u4=   0% b4e=4.55 exl=16.55 pf=0/0 GHz=3.89
+[OK  82] mc split_8_8 nc_u1_mbuf bm0 H=8 get8   W=512 r=0 |  21.17 Mrps p50=23.95 p99=27.85 hrtt=18.34us | lmtK= 0.0 u4=   0% b4e=3.51 exl=17.71 pf=0/0 GHz=3.87
+[OK  83] mc 4mixed    sdp_fair   H=1 get8   W=  1 r=0 |   0.10 Mrps p50= 9.66 p99=10.41 hrtt=5.36us | lmtK= 0.0 u4=   0% b4e=0.00 exl=37.07 pf=0/0 GHz=3.90
+[OK  84] mc 4mixed    sdp_fair   H=1 get8   W=512 r=0 |   3.57 Mrps p50=139.75 p99=165.35 hrtt=132.05us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.61 pf=0/0 GHz=3.90
+[RETRY 1] mc 4mixed    sdp_fair   H=4 get8   W=512 r=0 |  14.04 Mrps p50=35.65 p99=43.75 hrtt=22.15us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.02 pf=14/0 GHz=3.88 errs=['host.minor_pf=14']
+[OK  85] mc 4mixed    sdp_fair   H=4 get8   W=512 r=0 |  14.16 Mrps p50=35.45 p99=43.15 hrtt=21.75us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.02 pf=0/0 GHz=3.90
+[RETRY 1] kv 4mixed    wb_mbuf    H=4 get64  W=512 r=1 |  23.91 Mrps p50=20.55 p99=25.75 hrtt=6.30us | lmtK= 0.0 u4=   0% b4e=8.21 exl=10.99 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 2] kv 4mixed    wb_mbuf    H=4 get64  W=512 r=1 |  23.92 Mrps p50=20.55 p99=25.75 hrtt=6.53us | lmtK= 0.0 u4=   0% b4e=8.33 exl=11.14 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  86] kv 4mixed    wb_mbuf    H=4 get64  W=512 r=1 |  23.92 Mrps p50=20.65 p99=25.75 hrtt=6.58us | lmtK= 0.0 u4=   0% b4e=2.07 exl=11.07 pf=0/0 GHz=3.90
+[RETRY 1] kv 4mixed    wb_mbuf    H=4 get256 W=512 r=1 |  17.06 Mrps p50=29.05 p99=36.05 hrtt=9.44us | lmtK= 0.0 u4=   0% b4e=11.59 exl=18.79 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 2] kv 4mixed    wb_mbuf    H=4 get256 W=512 r=1 |  17.10 Mrps p50=29.05 p99=36.15 hrtt=9.46us | lmtK= 0.0 u4=   0% b4e=14.15 exl=19.12 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 3] kv 4mixed    wb_mbuf    H=4 get256 W=512 r=1 |  17.03 Mrps p50=29.05 p99=36.15 hrtt=9.40us | lmtK= 0.0 u4=   0% b4e=11.70 exl=18.75 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  87] kv 4mixed    wb_mbuf    H=4 get256 W=512 r=1 |  17.00 Mrps p50=29.45 p99=36.45 hrtt=9.46us | lmtK= 0.0 u4=   0% b4e=2.78 exl=18.91 pf=0/0 GHz=3.89
+[OK  88] kv 4mixed    wb_mbuf    H=1 get64  W=  1 r=1 |   0.20 Mrps p50= 4.83 p99= 4.97 hrtt=0.98us | lmtK= 0.0 u4=   0% b4e=1318.34 exl=13.87 pf=0/0 GHz=3.90
+[OK  89] kv 4mixed    wb_mbuf    H=1 get256 W=  1 r=1 |   0.19 Mrps p50= 5.04 p99= 5.21 hrtt=1.12us | lmtK= 0.0 u4=   0% b4e=1367.70 exl=21.78 pf=0/0 GHz=3.89
+[OK  90] kv 4mixed    wb_lmt     H=4 get64  W=512 r=1 |  29.80 Mrps p50=16.59 p99=21.15 hrtt=4.26us | lmtK=16.0 u4=   0% b4e=1.62 exl=9.82 pf=0/0 GHz=3.90
+[RETRY 1] kv 4mixed    wb_lmt     H=4 get256 W=512 r=1 |  23.53 Mrps p50=21.15 p99=26.55 hrtt=6.74us | lmtK=15.9 u4=   0% b4e=2.01 exl=13.24 pf=7/0 GHz=3.89 errs=['host.minor_pf=7']
+[OK  91] kv 4mixed    wb_lmt     H=4 get256 W=512 r=1 |  23.54 Mrps p50=21.15 p99=26.55 hrtt=6.75us | lmtK=15.9 u4=   0% b4e=2.05 exl=13.24 pf=0/0 GHz=3.90
+[OK  92] kv 4mixed    wb_lmt     H=1 get64  W=  1 r=1 |   0.21 Mrps p50= 4.72 p99= 4.88 hrtt=0.98us | lmtK= 1.0 u4=   0% b4e=1305.99 exl=14.01 pf=0/0 GHz=3.90
+[OK  93] kv 4mixed    wb_lmt     H=1 get256 W=  1 r=1 |   0.20 Mrps p50= 4.92 p99= 5.08 hrtt=1.10us | lmtK= 1.0 u4=   0% b4e=1363.65 exl=20.06 pf=0/0 GHz=3.90
+[OK  94] kv 4mixed    nc_mrv272  H=4 get64  W=512 r=1 |  26.28 Mrps p50=19.23 p99=23.55 hrtt=6.17us | lmtK=15.9 u4= 100% b4e=0.78 exl=10.19 pf=0/0 GHz=3.90
+[OK  95] kv 4mixed    nc_mrv272  H=4 get256 W=512 r=1 |  18.55 Mrps p50=27.15 p99=33.25 hrtt=9.59us | lmtK=16.0 u4= 100% b4e=1.19 exl=13.08 pf=0/0 GHz=3.88
+[OK  96] kv 4mixed    nc_mrv272  H=1 get64  W=  1 r=1 |   0.21 Mrps p50= 4.74 p99= 4.91 hrtt=0.98us | lmtK= 1.0 u4=   0% b4e=582.56 exl=11.51 pf=0/0 GHz=3.90
+[OK  97] kv 4mixed    nc_mrv272  H=1 get256 W=  1 r=1 |   0.20 Mrps p50= 4.95 p99= 5.11 hrtt=1.10us | lmtK= 1.0 u4=   0% b4e=758.21 exl=15.92 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_4 wb_mbuf    H=4 get64  W=512 r=1 |  30.37 Mrps p50=16.18 p99=21.15 hrtt=4.37us | lmtK= 0.0 u4=   0% b4e=14.29 exl=20.10 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=2', 'client.lost=2']
+[OK  98] kv split_4_4 wb_mbuf    H=4 get64  W=512 r=1 |  30.19 Mrps p50=16.25 p99=22.25 hrtt=4.41us | lmtK= 0.0 u4=   0% b4e=3.55 exl=20.15 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_4 wb_mbuf    H=4 get256 W=512 r=1 |  21.13 Mrps p50=23.45 p99=29.55 hrtt=10.43us | lmtK= 0.0 u4=   0% b4e=20.95 exl=26.81 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK  99] kv split_4_4 wb_mbuf    H=4 get256 W=512 r=1 |  21.16 Mrps p50=23.45 p99=29.55 hrtt=10.54us | lmtK= 0.0 u4=   0% b4e=5.06 exl=26.69 pf=0/0 GHz=3.90
+[OK 100] kv split_4_4 wb_mbuf    H=1 get64  W=  1 r=1 |   0.19 Mrps p50= 5.05 p99= 5.29 hrtt=0.98us | lmtK= 0.0 u4=   0% b4e=3072.27 exl=23.77 pf=0/0 GHz=3.89
+[OK 101] kv split_4_4 wb_mbuf    H=1 get256 W=  1 r=1 |   0.19 Mrps p50= 5.26 p99= 5.55 hrtt=1.11us | lmtK= 0.0 u4=   0% b4e=3150.05 exl=35.21 pf=0/0 GHz=3.90
+[OK 102] kv split_4_4 wb_lmt     H=4 get64  W=512 r=1 |  13.27 Mrps p50=38.65 p99=50.05 hrtt=33.55us | lmtK= 1.4 u4=   0% b4e=28.74 exl=15.14 pf=0/0 GHz=3.90
+[OK 103] kv split_4_4 wb_lmt     H=4 get256 W=512 r=1 |  11.35 Mrps p50=54.85 p99=64.55 hrtt=45.45us | lmtK= 3.8 u4=   0% b4e=35.04 exl=20.69 pf=0/0 GHz=3.90
+[OK 104] kv split_4_4 wb_lmt     H=1 get64  W=  1 r=1 |   0.21 Mrps p50= 4.71 p99= 4.89 hrtt=1.04us | lmtK= 1.0 u4=   0% b4e=2909.34 exl=14.18 pf=0/0 GHz=3.90
+[OK 105] kv split_4_4 wb_lmt     H=1 get256 W=  1 r=1 |   0.20 Mrps p50= 4.93 p99= 5.11 hrtt=1.14us | lmtK= 1.0 u4=   0% b4e=3045.00 exl=20.95 pf=0/0 GHz=3.90
+[OK 106] kv split_4_4 nc_mrv272  H=4 get64  W=512 r=1 |  40.91 Mrps p50=11.97 p99=16.12 hrtt=1.10us | lmtK= 3.3 u4=  71% b4e=3.05 exl=11.55 pf=0/0 GHz=3.89
+[RETRY 1] kv split_4_4 nc_mrv272  H=4 get256 W=512 r=1 |  35.12 Mrps p50=13.95 p99=17.39 hrtt=4.70us | lmtK=15.9 u4= 100% b4e=4.75 exl=15.34 pf=0/0 GHz=3.88 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 2] kv split_4_4 nc_mrv272  H=4 get256 W=512 r=1 |  35.10 Mrps p50=13.95 p99=17.39 hrtt=4.70us | lmtK=15.8 u4= 100% b4e=4.65 exl=15.33 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 107] kv split_4_4 nc_mrv272  H=4 get256 W=512 r=1 |  35.10 Mrps p50=13.96 p99=17.45 hrtt=4.79us | lmtK=15.8 u4= 100% b4e=1.07 exl=15.32 pf=0/0 GHz=3.89
+[OK 108] kv split_4_4 nc_mrv272  H=1 get64  W=  1 r=1 |   0.21 Mrps p50= 4.72 p99= 4.89 hrtt=1.04us | lmtK= 1.0 u4=   0% b4e=1037.57 exl=12.85 pf=0/0 GHz=3.89
+[OK 109] kv split_4_4 nc_mrv272  H=1 get256 W=  1 r=1 |   0.20 Mrps p50= 4.92 p99= 5.09 hrtt=1.11us | lmtK= 1.0 u4=   0% b4e=1068.04 exl=16.17 pf=0/0 GHz=3.88
+[OK 110] kv split_4_8 wb_mbuf    H=4 get64  W=512 r=1 |  13.13 Mrps p50=38.95 p99=49.95 hrtt=33.55us | lmtK= 0.0 u4=   0% b4e=46.46 exl=22.32 pf=0/0 GHz=3.90
+[OK 111] kv split_4_8 wb_mbuf    H=4 get256 W=512 r=1 |  10.41 Mrps p50=57.65 p99=77.55 hrtt=46.45us | lmtK= 0.0 u4=   0% b4e=74.74 exl=30.58 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_8 wb_lmt     H=4 get64  W=512 r=1 |  13.17 Mrps p50=38.65 p99=50.45 hrtt=33.65us | lmtK= 1.0 u4=   0% b4e=122.83 exl=15.16 pf=0/0 GHz=3.89 errs=['client.rc=2', 'client.lost=1']
+[OK 112] kv split_4_8 wb_lmt     H=4 get64  W=512 r=1 |  13.17 Mrps p50=38.75 p99=50.55 hrtt=33.65us | lmtK= 1.0 u4=   0% b4e=71.24 exl=15.14 pf=0/0 GHz=3.89
+[OK 113] kv split_4_8 wb_lmt     H=4 get256 W=512 r=1 |  11.81 Mrps p50=51.35 p99=63.95 hrtt=41.85us | lmtK= 3.1 u4=   0% b4e=76.00 exl=20.85 pf=0/0 GHz=3.89
+[OK 114] kv split_4_8 nc_mrv272  H=4 get64  W=512 r=1 |  21.46 Mrps p50=23.85 p99=26.05 hrtt=18.39us | lmtK= 1.1 u4=   6% b4e=17.05 exl=13.30 pf=0/0 GHz=3.89
+[OK 115] kv split_4_8 nc_mrv272  H=4 get256 W=512 r=1 |  21.77 Mrps p50=25.05 p99=34.85 hrtt=14.90us | lmtK= 2.6 u4=  64% b4e=10.92 exl=15.82 pf=0/0 GHz=3.89
+[OK 116] kv split_8_8 wb_mbuf    H=4 get64  W=512 r=1 |  13.09 Mrps p50=39.15 p99=45.05 hrtt=34.25us | lmtK= 0.0 u4=   0% b4e=49.03 exl=22.88 pf=0/0 GHz=3.90
+[RETRY 1] kv split_8_8 wb_mbuf    H=4 get256 W=512 r=1 |  10.19 Mrps p50=57.85 p99=77.85 hrtt=46.65us | lmtK= 0.0 u4=   0% b4e=142.89 exl=31.17 pf=0/0 GHz=3.89 errs=['client.rc=2', 'client.lost=1']
+[OK 117] kv split_8_8 wb_mbuf    H=4 get256 W=512 r=1 |  10.21 Mrps p50=57.85 p99=77.85 hrtt=46.95us | lmtK= 0.0 u4=   0% b4e=77.24 exl=30.83 pf=0/0 GHz=3.89
+[OK 118] kv split_8_8 wb_lmt     H=4 get64  W=512 r=1 |  13.05 Mrps p50=39.05 p99=42.65 hrtt=34.35us | lmtK= 1.1 u4=   0% b4e=73.70 exl=15.57 pf=0/0 GHz=3.90
+[RETRY 1] kv split_8_8 wb_lmt     H=4 get256 W=512 r=1 |  11.88 Mrps p50=50.95 p99=64.55 hrtt=41.85us | lmtK= 3.3 u4=   0% b4e=132.53 exl=21.18 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 119] kv split_8_8 wb_lmt     H=4 get256 W=512 r=1 |  11.88 Mrps p50=51.05 p99=64.45 hrtt=41.95us | lmtK= 3.3 u4=   0% b4e=75.86 exl=21.15 pf=0/0 GHz=3.90
+[OK 120] kv split_8_8 nc_mrv272  H=4 get64  W=512 r=1 |  23.76 Mrps p50=21.45 p99=23.65 hrtt=16.14us | lmtK= 1.2 u4=  16% b4e=12.23 exl=13.61 pf=0/0 GHz=3.90
+[OK 121] kv split_8_8 nc_mrv272  H=4 get256 W=512 r=1 |  21.82 Mrps p50=24.85 p99=34.95 hrtt=15.19us | lmtK= 2.9 u4=  68% b4e=10.94 exl=16.06 pf=0/0 GHz=3.90
+[RETRY 1] kv 4mixed    nc_u1_mbuf H=4 get64  W=512 r=1 |  18.18 Mrps p50=27.55 p99=33.45 hrtt=9.95us | lmtK= 0.0 u4=   0% b4e=3.67 exl=12.03 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=2', 'client.lost=2']
+[RETRY 2] kv 4mixed    nc_u1_mbuf H=4 get64  W=512 r=1 |  18.13 Mrps p50=28.05 p99=33.55 hrtt=9.82us | lmtK= 0.0 u4=   0% b4e=0.93 exl=12.22 pf=2/0 GHz=3.90 errs=['host.minor_pf=2']
+[OK 122] kv 4mixed    nc_u1_mbuf H=4 get64  W=512 r=1 |  18.13 Mrps p50=28.05 p99=33.55 hrtt=10.01us | lmtK= 0.0 u4=   0% b4e=0.99 exl=12.27 pf=0/0 GHz=3.90
+[OK 123] kv 4mixed    nc_u1_mbuf H=4 get256 W=512 r=1 |  12.90 Mrps p50=38.15 p99=46.35 hrtt=14.76us | lmtK= 0.0 u4=   0% b4e=1.32 exl=18.81 pf=0/0 GHz=3.90
+[OK 124] kv split_4_4 nc_u1_mbuf H=4 get64  W=512 r=1 |  22.81 Mrps p50=21.95 p99=26.65 hrtt=10.37us | lmtK= 0.0 u4=   0% b4e=1.64 exl=20.32 pf=0/0 GHz=3.90
+[OK 125] kv split_4_4 nc_u1_mbuf H=4 get256 W=512 r=1 |  14.27 Mrps p50=35.05 p99=41.65 hrtt=22.35us | lmtK= 0.0 u4=   0% b4e=2.69 exl=27.08 pf=0/0 GHz=3.90
+[OK 126] kv split_4_8 nc_u1_mbuf H=4 get64  W=512 r=1 |  36.23 Mrps p50=13.46 p99=20.25 hrtt=1.91us | lmtK= 0.0 u4=   0% b4e=2.25 exl=20.21 pf=0/0 GHz=3.88
+[RETRY 1] kv split_4_8 nc_u1_mbuf H=4 get256 W=512 r=1 |  26.75 Mrps p50=17.95 p99=27.35 hrtt=4.47us | lmtK= 0.0 u4=   0% b4e=11.30 exl=27.59 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=3', 'client.lost=3']
+[OK 127] kv split_4_8 nc_u1_mbuf H=4 get256 W=512 r=1 |  26.80 Mrps p50=18.02 p99=27.45 hrtt=4.54us | lmtK= 0.0 u4=   0% b4e=2.82 exl=27.58 pf=0/0 GHz=3.90
+[OK 128] kv 4mixed    nc_vec4    H=4 get64  W=512 r=1 |  25.14 Mrps p50=19.96 p99=24.15 hrtt=6.75us | lmtK=16.0 u4= 100% b4e=0.83 exl=9.95 pf=0/0 GHz=3.90
+[OK 129] kv 4mixed    nc_vec4    H=4 get256 W=512 r=1 |  18.35 Mrps p50=27.45 p99=33.55 hrtt=9.73us | lmtK=16.0 u4= 100% b4e=2.20 exl=12.76 pf=0/0 GHz=3.90
+[OK 130] kv split_4_4 nc_vec4    H=4 get64  W=512 r=1 |  41.04 Mrps p50=11.93 p99=16.09 hrtt=1.10us | lmtK= 3.4 u4=  72% b4e=2.18 exl=11.12 pf=0/0 GHz=3.88
+[OK 131] kv split_4_4 nc_vec4    H=4 get256 W=512 r=1 |  34.86 Mrps p50=14.05 p99=17.59 hrtt=4.67us | lmtK=15.9 u4= 100% b4e=1.13 exl=14.84 pf=0/0 GHz=3.89
+[OK 132] kv 4mixed    nc_u1_lmt  H=4 get64  W=512 r=1 |  22.27 Mrps p50=22.75 p99=27.25 hrtt=7.67us | lmtK=16.0 u4=   0% b4e=0.73 exl=10.15 pf=0/0 GHz=3.90
+[OK 133] kv 4mixed    nc_u1_lmt  H=4 get256 W=512 r=1 |  16.29 Mrps p50=30.85 p99=37.05 hrtt=11.22us | lmtK=16.0 u4=   0% b4e=1.08 exl=13.13 pf=0/0 GHz=3.90
+[OK 134] kv split_4_4 nc_u1_lmt  H=4 get64  W=512 r=1 |  40.60 Mrps p50=12.07 p99=16.05 hrtt=1.10us | lmtK=14.1 u4=   0% b4e=1.71 exl=11.55 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_4 nc_u1_lmt  H=4 get256 W=512 r=1 |  27.49 Mrps p50=18.00 p99=21.45 hrtt=9.82us | lmtK=16.0 u4=   0% b4e=5.74 exl=15.49 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 135] kv split_4_4 nc_u1_lmt  H=4 get256 W=512 r=1 |  27.51 Mrps p50=18.02 p99=21.45 hrtt=9.96us | lmtK=16.0 u4=   0% b4e=1.40 exl=15.46 pf=0/0 GHz=3.89
+[OK 136] kv 4mixed    nc_u1_lmt  H=1 get64  W=  1 r=1 |   0.20 Mrps p50= 4.79 p99= 4.92 hrtt=0.98us | lmtK= 1.0 u4=   0% b4e=236.01 exl=12.14 pf=0/0 GHz=3.89
+[OK 137] kv 4mixed    nc_u1_lmt  H=1 get256 W=  1 r=1 |   0.20 Mrps p50= 4.97 p99= 5.16 hrtt=1.10us | lmtK= 1.0 u4=   0% b4e=245.39 exl=15.32 pf=0/0 GHz=3.89
+[OK 138] kv 4mixed    sdp_fair   H=4 get64  W=512 r=1 |  15.12 Mrps p50=33.55 p99=41.05 hrtt=16.64us | lmtK= 0.0 u4=   0% b4e=0.00 exl=20.24 pf=0/0 GHz=3.89
+[RETRY 1] kv 4mixed    sdp_fair   H=4 get256 W=512 r=1 |  13.12 Mrps p50=37.95 p99=46.75 hrtt=19.95us | lmtK= 0.0 u4=   0% b4e=0.00 exl=30.35 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 139] kv 4mixed    sdp_fair   H=4 get256 W=512 r=1 |  13.18 Mrps p50=37.85 p99=46.45 hrtt=20.15us | lmtK= 0.0 u4=   0% b4e=0.00 exl=30.38 pf=0/0 GHz=3.90
+[OK 140] kv 4mixed    sdp_fair   H=1 get64  W=  1 r=1 |   0.10 Mrps p50= 9.53 p99=10.96 hrtt=5.08us | lmtK= 0.0 u4=   0% b4e=0.00 exl=36.96 pf=0/0 GHz=3.90
+[OK 141] kv 4mixed    sdp_fair   H=1 get256 W=  1 r=1 |   0.10 Mrps p50= 9.62 p99=11.19 hrtt=5.14us | lmtK= 0.0 u4=   0% b4e=0.00 exl=43.18 pf=0/0 GHz=3.90
+[OK 142] mc 4mixed    wb_mbuf    H=1 get8   W=  1 r=1 |   0.19 Mrps p50= 5.05 p99= 5.32 hrtt=1.29us | lmtK= 0.0 u4=   0% b4e=1328.78 exl=11.88 pf=0/0 GHz=3.89
+[OK 143] mc 4mixed    wb_mbuf    H=1 get8   W=512 r=1 |   3.75 Mrps p50=135.25 p99=170.45 hrtt=128.75us | lmtK= 0.0 u4=   0% b4e=54.29 exl=11.66 pf=0/0 GHz=3.89
+[RETRY 1] mc 4mixed    wb_mbuf    H=4 get8   W=512 r=1 |  14.63 Mrps p50=34.35 p99=39.25 hrtt=23.35us | lmtK= 0.0 u4=   0% b4e=7.09 exl=10.81 pf=12/0 GHz=3.89 errs=['host.minor_pf=12']
+[OK 144] mc 4mixed    wb_mbuf    H=4 get8   W=512 r=1 |  14.78 Mrps p50=34.05 p99=37.25 hrtt=22.85us | lmtK= 0.0 u4=   0% b4e=6.96 exl=10.85 pf=0/0 GHz=3.90
+[OK 145] mc 4mixed    wb_lmt     H=1 get8   W=  1 r=1 |   0.20 Mrps p50= 4.99 p99= 5.24 hrtt=1.26us | lmtK= 1.0 u4=   0% b4e=1346.91 exl=10.10 pf=0/0 GHz=3.90
+[OK 146] mc 4mixed    wb_lmt     H=1 get8   W=512 r=1 |   3.48 Mrps p50=146.95 p99=177.85 hrtt=140.45us | lmtK= 5.7 u4=   0% b4e=64.04 exl=11.38 pf=0/0 GHz=3.90
+[OK 147] mc 4mixed    wb_lmt     H=4 get8   W=512 r=1 |  14.70 Mrps p50=34.15 p99=39.05 hrtt=26.35us | lmtK=15.8 u4=   0% b4e=9.33 exl=10.07 pf=0/0 GHz=3.88
+[OK 148] mc 4mixed    nc_mrv272  H=1 get8   W=  1 r=1 |   0.19 Mrps p50= 5.00 p99= 5.25 hrtt=1.28us | lmtK= 1.0 u4=   0% b4e=250.53 exl=10.84 pf=0/0 GHz=3.90
+[OK 149] mc 4mixed    nc_mrv272  H=1 get8   W=512 r=1 |   3.44 Mrps p50=154.05 p99=170.15 hrtt=148.25us | lmtK= 4.0 u4=  75% b4e=23.37 exl=10.41 pf=0/0 GHz=3.89
+[RETRY 1] mc 4mixed    nc_mrv272  H=4 get8   W=512 r=1 |  14.64 Mrps p50=34.35 p99=38.35 hrtt=26.15us | lmtK=10.7 u4=  94% b4e=3.11 exl=9.81 pf=5/0 GHz=3.90 errs=['host.minor_pf=5']
+[OK 150] mc 4mixed    nc_mrv272  H=4 get8   W=512 r=1 |  14.74 Mrps p50=34.15 p99=38.05 hrtt=25.85us | lmtK=10.7 u4=  94% b4e=3.12 exl=9.84 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 wb_mbuf    H=4 get8   W=512 r=1 |  14.61 Mrps p50=34.45 p99=39.85 hrtt=24.65us | lmtK= 0.0 u4=   0% b4e=18.06 exl=17.33 pf=9/0 GHz=3.88 errs=['host.minor_pf=9']
+[RETRY 2] mc split_4_4 wb_mbuf    H=4 get8   W=512 r=1 |  14.77 Mrps p50=34.15 p99=38.25 hrtt=24.35us | lmtK= 0.0 u4=   0% b4e=38.11 exl=17.54 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 3] mc split_4_4 wb_mbuf    H=4 get8   W=512 r=1 |  14.73 Mrps p50=34.15 p99=38.65 hrtt=24.45us | lmtK= 0.0 u4=   0% b4e=17.60 exl=17.47 pf=109/0 GHz=3.90 errs=['host.minor_pf=109']
+[OK 151] mc split_4_4 wb_mbuf    H=4 get8   W=512 r=1 |  14.77 Mrps p50=34.15 p99=38.55 hrtt=24.55us | lmtK= 0.0 u4=   0% b4e=17.52 exl=17.48 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 wb_lmt     H=4 get8   W=512 r=1 |  14.61 Mrps p50=34.25 p99=39.05 hrtt=26.55us | lmtK=15.8 u4=   0% b4e=31.45 exl=11.24 pf=6/0 GHz=3.88 errs=['host.minor_pf=6']
+[OK 152] mc split_4_4 wb_lmt     H=4 get8   W=512 r=1 |  14.71 Mrps p50=34.05 p99=38.65 hrtt=26.85us | lmtK=15.8 u4=   0% b4e=31.22 exl=11.18 pf=0/0 GHz=3.89
+[RETRY 1] mc split_4_4 nc_mrv272  H=4 get8   W=512 r=1 |  14.64 Mrps p50=34.25 p99=37.65 hrtt=27.15us | lmtK=10.7 u4=  94% b4e=11.95 exl=10.26 pf=18/0 GHz=3.89 errs=['host.minor_pf=18']
+[OK 153] mc split_4_4 nc_mrv272  H=4 get8   W=512 r=1 |  14.66 Mrps p50=34.35 p99=37.05 hrtt=26.75us | lmtK=10.7 u4=  94% b4e=11.99 exl=10.30 pf=0/0 GHz=3.90
+[RETRY 1] mc split_8_8 wb_mbuf    H=8 get8   W=512 r=1 |  24.84 Mrps p50=19.91 p99=25.85 hrtt=8.29us | lmtK= 0.0 u4=   0% b4e=23.09 exl=18.31 pf=0/0 GHz=3.81 errs=['host_min_ghz=3.815']
+[OK 154] mc split_8_8 wb_mbuf    H=8 get8   W=512 r=1 |  25.04 Mrps p50=19.82 p99=25.65 hrtt=8.30us | lmtK= 0.0 u4=   0% b4e=22.78 exl=18.22 pf=0/0 GHz=3.86
+[RETRY 1] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=1 |  16.85 Mrps p50=25.05 p99=41.15 hrtt=19.73us | lmtK= 0.0 u4=   0% b4e=18.78 exl=19.10 pf=0/0 GHz=3.82 errs=['host_min_ghz=3.818']
+[OK 155] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=1 |  16.94 Mrps p50=24.65 p99=41.25 hrtt=19.38us | lmtK= 0.0 u4=   0% b4e=19.60 exl=19.09 pf=0/0 GHz=3.88
+[OK 156] mc split_8_8 wb_lmt     H=8 get8   W=512 r=1 |  28.00 Mrps p50=17.21 p99=21.45 hrtt=7.62us | lmtK=13.8 u4=   0% b4e=32.71 exl=11.54 pf=0/0 GHz=3.86
+[RETRY 1] mc split_8_8 wb_lmt     bm0 H=8 get8   W=512 r=1 |  13.04 Mrps p50=39.05 p99=41.25 hrtt=34.95us | lmtK= 1.0 u4=   0% b4e=63.32 exl=13.43 pf=7/0 GHz=3.87 errs=['host.minor_pf=7']
+[OK 157] mc split_8_8 wb_lmt     bm0 H=8 get8   W=512 r=1 |  13.05 Mrps p50=39.05 p99=41.25 hrtt=34.95us | lmtK= 1.0 u4=   0% b4e=62.03 exl=13.45 pf=0/0 GHz=3.85
+[RETRY 1] mc split_8_8 nc_mrv272  H=8 get8   W=512 r=1 |  27.93 Mrps p50=17.34 p99=21.55 hrtt=8.01us | lmtK= 9.5 u4=  93% b4e=24.42 exl=10.77 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 158] mc split_8_8 nc_mrv272  H=8 get8   W=512 r=1 |  28.11 Mrps p50=17.27 p99=21.45 hrtt=7.96us | lmtK= 9.5 u4=  93% b4e=12.09 exl=10.75 pf=0/0 GHz=3.89
+[RETRY 1] mc split_8_8 nc_mrv272  bm0 H=8 get8   W=512 r=1 |  18.89 Mrps p50=27.05 p99=28.65 hrtt=22.65us | lmtK= 1.0 u4=   1% b4e=15.12 exl=11.61 pf=24/0 GHz=3.88 errs=['host.minor_pf=24']
+[OK 159] mc split_8_8 nc_mrv272  bm0 H=8 get8   W=512 r=1 |  18.88 Mrps p50=27.05 p99=28.65 hrtt=22.65us | lmtK= 1.0 u4=   1% b4e=14.91 exl=11.61 pf=0/0 GHz=3.88
+[RETRY 1] mc 4mixed    nc_u1_mbuf H=4 get8   W=512 r=1 |  14.63 Mrps p50=34.35 p99=38.75 hrtt=21.85us | lmtK= 0.0 u4=   0% b4e=1.56 exl=10.12 pf=10/0 GHz=3.90 errs=['host.minor_pf=10']
+[OK 160] mc 4mixed    nc_u1_mbuf H=4 get8   W=512 r=1 |  14.69 Mrps p50=34.15 p99=38.55 hrtt=21.55us | lmtK= 0.0 u4=   0% b4e=1.56 exl=10.07 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 nc_u1_mbuf H=4 get8   W=512 r=1 |  14.61 Mrps p50=34.35 p99=39.15 hrtt=24.15us | lmtK= 0.0 u4=   0% b4e=11.73 exl=16.62 pf=13/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1', 'host.minor_pf=13']
+[OK 161] mc split_4_4 nc_u1_mbuf H=4 get8   W=512 r=1 |  14.69 Mrps p50=34.15 p99=39.45 hrtt=24.15us | lmtK= 0.0 u4=   0% b4e=4.51 exl=16.71 pf=0/0 GHz=3.88
+[OK 162] mc split_8_8 nc_u1_mbuf bm0 H=8 get8   W=512 r=1 |  21.07 Mrps p50=24.05 p99=27.95 hrtt=18.50us | lmtK= 0.0 u4=   0% b4e=3.49 exl=17.97 pf=0/0 GHz=3.89
+[RETRY 1] mc 4mixed    nc_vec4    H=4 get8   W=512 r=1 |  14.65 Mrps p50=34.35 p99=39.55 hrtt=26.15us | lmtK=10.7 u4=  94% b4e=4.92 exl=9.39 pf=7/0 GHz=3.89 errs=['host.minor_pf=7']
+[OK 163] mc 4mixed    nc_vec4    H=4 get8   W=512 r=1 |  14.75 Mrps p50=34.05 p99=39.25 hrtt=25.75us | lmtK=10.7 u4=  94% b4e=2.79 exl=9.38 pf=0/0 GHz=3.89
+[RETRY 1] mc split_4_4 nc_vec4    H=4 get8   W=512 r=1 |  14.78 Mrps p50=33.95 p99=37.55 hrtt=26.25us | lmtK=10.7 u4=  94% b4e=11.67 exl=9.85 pf=3/0 GHz=3.90 errs=['host.minor_pf=3']
+[RETRY 2] mc split_4_4 nc_vec4    H=4 get8   W=512 r=1 |  14.94 Mrps p50=33.75 p99=36.55 hrtt=25.95us | lmtK=10.7 u4=  94% b4e=18.83 exl=9.79 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+Traceback (most recent call last):
+  File "/home/hongtao/dev/marvell-mrv274/logs/mrv274-2026-11-29/run_mrv274.py", line 667, in <module>
+    main()
+  File "/home/hongtao/dev/marvell-mrv274/logs/mrv274-2026-11-29/run_mrv274.py", line 645, in main
+    rec = h.run_one(app, topo, pol, wl, hc, thr, win, warmup_ms, args.duration_ms, seed + attempt * 13, rep, batch_mmio=bm)
+  File "/home/hongtao/dev/marvell-mrv274/logs/mrv274-2026-11-29/run_mrv274.py", line 388, in run_one
+    out, err = p.communicate(timeout=45)
+  File "/usr/lib/python3.10/subprocess.py", line 1154, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+  File "/usr/lib/python3.10/subprocess.py", line 2021, in _communicate
+    ready = selector.select(timeout)
+  File "/usr/lib/python3.10/selectors.py", line 416, in select
+    fd_event_list = self._selector.poll(timeout)
+KeyboardInterrupt
+[RETRY 1] mc split_4_4 nc_vec4    H=4 get8   W=512 r=1 |  14.58 Mrps p50=34.45 p99=37.35 hrtt=26.95us | lmtK=10.7 u4=  94% b4e=12.00 exl=9.82 pf=15/0 GHz=3.90 errs=['host.minor_pf=15']
+[OK 164] mc split_4_4 nc_vec4    H=4 get8   W=512 r=1 |  14.69 Mrps p50=34.25 p99=37.05 hrtt=26.55us | lmtK=10.7 u4=  94% b4e=11.68 exl=9.82 pf=0/0 GHz=3.90
+[OK 165] mc 4mixed    nc_u1_lmt  H=4 get8   W=512 r=1 |  14.70 Mrps p50=34.25 p99=38.95 hrtt=24.45us | lmtK=16.0 u4=   0% b4e=2.58 exl=9.67 pf=0/0 GHz=3.89
+[OK 166] mc split_4_4 nc_u1_lmt  H=4 get8   W=512 r=1 |  14.72 Mrps p50=34.15 p99=36.95 hrtt=26.65us | lmtK=16.0 u4=   0% b4e=7.59 exl=10.31 pf=0/0 GHz=3.90
+[OK 167] mc 4mixed    nc_u1_lmt  H=1 get8   W=  1 r=1 |   0.19 Mrps p50= 5.04 p99= 5.28 hrtt=1.27us | lmtK= 1.0 u4=   0% b4e=250.23 exl=11.38 pf=0/0 GHz=3.89
+[RETRY 1] mc 4mixed    sdp_fair   H=1 get8   W=  1 r=1 |   0.10 Mrps p50= 9.66 p99=10.40 hrtt=5.36us | lmtK= 0.0 u4=   0% b4e=0.00 exl=36.54 pf=1/0 GHz=3.90 errs=['host.minor_pf=1']
+[OK 168] mc 4mixed    sdp_fair   H=1 get8   W=  1 r=1 |   0.10 Mrps p50= 9.66 p99=10.38 hrtt=5.33us | lmtK= 0.0 u4=   0% b4e=0.00 exl=36.64 pf=0/0 GHz=3.90
+[OK 169] mc 4mixed    sdp_fair   H=1 get8   W=512 r=1 |   3.55 Mrps p50=140.95 p99=165.65 hrtt=129.95us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.05 pf=0/0 GHz=3.90
+[RETRY 1] mc 4mixed    sdp_fair   H=4 get8   W=512 r=1 |  13.96 Mrps p50=35.85 p99=43.75 hrtt=22.55us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.01 pf=20/0 GHz=3.88 errs=['host.minor_pf=20']
+[OK 170] mc 4mixed    sdp_fair   H=4 get8   W=512 r=1 |  14.08 Mrps p50=35.55 p99=43.15 hrtt=22.05us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.01 pf=0/0 GHz=3.90
+[RETRY 1] kv 4mixed    nc_mrv272  H=4 get64  W=512 r=2 |  26.24 Mrps p50=19.23 p99=23.55 hrtt=6.12us | lmtK=15.9 u4= 100% b4e=3.47 exl=10.19 pf=0/0 GHz=3.88 errs=['client.rc=2', 'client.lost=1']
+[OK 171] kv 4mixed    nc_mrv272  H=4 get64  W=512 r=2 |  26.28 Mrps p50=19.23 p99=23.55 hrtt=6.14us | lmtK=16.0 u4= 100% b4e=0.77 exl=10.23 pf=0/0 GHz=3.90
+[RETRY 1] kv 4mixed    nc_mrv272  H=4 get256 W=512 r=2 |  18.52 Mrps p50=27.05 p99=33.25 hrtt=9.63us | lmtK=16.0 u4= 100% b4e=4.77 exl=13.17 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 172] kv 4mixed    nc_mrv272  H=4 get256 W=512 r=2 |  18.52 Mrps p50=27.25 p99=33.35 hrtt=9.74us | lmtK=16.0 u4= 100% b4e=1.05 exl=13.15 pf=0/0 GHz=3.89
+[OK 173] kv 4mixed    nc_mrv272  H=1 get64  W=  1 r=2 |   0.21 Mrps p50= 4.74 p99= 4.89 hrtt=0.98us | lmtK= 1.0 u4=   0% b4e=581.30 exl=12.69 pf=0/0 GHz=3.90
+[OK 174] kv 4mixed    nc_mrv272  H=1 get256 W=  1 r=2 |   0.20 Mrps p50= 4.95 p99= 5.12 hrtt=1.11us | lmtK= 1.0 u4=   0% b4e=606.23 exl=15.56 pf=0/0 GHz=3.89
+[OK 175] kv 4mixed    wb_lmt     H=4 get64  W=512 r=2 |  29.77 Mrps p50=16.59 p99=21.25 hrtt=3.15us | lmtK=15.9 u4=   0% b4e=1.60 exl=9.82 pf=0/0 GHz=3.87
+[OK 176] kv 4mixed    wb_lmt     H=4 get256 W=512 r=2 |  23.52 Mrps p50=21.15 p99=26.55 hrtt=6.72us | lmtK=15.9 u4=   0% b4e=2.10 exl=13.23 pf=0/0 GHz=3.90
+[OK 177] kv 4mixed    wb_lmt     H=1 get64  W=  1 r=2 |   0.21 Mrps p50= 4.72 p99= 4.88 hrtt=0.98us | lmtK= 1.0 u4=   0% b4e=1294.17 exl=13.13 pf=0/0 GHz=3.89
+[OK 178] kv 4mixed    wb_lmt     H=1 get256 W=  1 r=2 |   0.20 Mrps p50= 4.93 p99= 5.09 hrtt=1.10us | lmtK= 1.0 u4=   0% b4e=1361.89 exl=19.98 pf=0/0 GHz=3.89
+[OK 179] kv 4mixed    wb_mbuf    H=4 get64  W=512 r=2 |  23.94 Mrps p50=20.55 p99=25.75 hrtt=6.54us | lmtK= 0.0 u4=   0% b4e=2.03 exl=11.35 pf=0/0 GHz=3.88
+[OK 180] kv 4mixed    wb_mbuf    H=4 get256 W=512 r=2 |  17.17 Mrps p50=29.05 p99=36.05 hrtt=9.39us | lmtK= 0.0 u4=   0% b4e=2.82 exl=18.81 pf=0/0 GHz=3.88
+[OK 181] kv 4mixed    wb_mbuf    H=1 get64  W=  1 r=2 |   0.20 Mrps p50= 4.80 p99= 4.95 hrtt=0.99us | lmtK= 0.0 u4=   0% b4e=1307.48 exl=14.70 pf=0/0 GHz=3.89
+[OK 182] kv 4mixed    wb_mbuf    H=1 get256 W=  1 r=2 |   0.19 Mrps p50= 5.04 p99= 5.21 hrtt=1.12us | lmtK= 0.0 u4=   0% b4e=1377.10 exl=22.15 pf=0/0 GHz=3.89
+[OK 183] kv split_4_4 nc_mrv272  H=4 get64  W=512 r=2 |  40.99 Mrps p50=11.96 p99=16.07 hrtt=1.10us | lmtK= 3.3 u4=  71% b4e=2.22 exl=11.53 pf=0/0 GHz=3.89
+[RETRY 1] kv split_4_4 nc_mrv272  H=4 get256 W=512 r=2 |  35.12 Mrps p50=13.91 p99=17.36 hrtt=4.53us | lmtK=15.9 u4= 100% b4e=5.03 exl=15.31 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=3', 'client.lost=3']
+[OK 184] kv split_4_4 nc_mrv272  H=4 get256 W=512 r=2 |  35.09 Mrps p50=13.96 p99=17.45 hrtt=4.76us | lmtK=15.8 u4= 100% b4e=1.13 exl=15.31 pf=0/0 GHz=3.90
+[OK 185] kv split_4_4 nc_mrv272  H=1 get64  W=  1 r=2 |   0.21 Mrps p50= 4.74 p99= 4.92 hrtt=1.04us | lmtK= 1.0 u4=   0% b4e=999.17 exl=13.36 pf=0/0 GHz=3.89
+[OK 186] kv split_4_4 nc_mrv272  H=1 get256 W=  1 r=2 |   0.20 Mrps p50= 4.92 p99= 5.08 hrtt=1.12us | lmtK= 1.0 u4=   0% b4e=1036.84 exl=17.41 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_4 wb_lmt     H=4 get64  W=512 r=2 |  13.27 Mrps p50=38.65 p99=50.15 hrtt=33.55us | lmtK= 1.4 u4=   0% b4e=28.44 exl=15.16 pf=0/0 GHz=3.72 errs=['host_min_ghz=3.719']
+[RETRY 2] kv split_4_4 wb_lmt     H=4 get64  W=512 r=2 |  13.27 Mrps p50=38.65 p99=50.05 hrtt=33.55us | lmtK= 1.4 u4=   0% b4e=28.40 exl=15.17 pf=4/0 GHz=3.90 errs=['host.minor_pf=4']
+[OK 187] kv split_4_4 wb_lmt     H=4 get64  W=512 r=2 |  13.28 Mrps p50=38.55 p99=50.15 hrtt=33.55us | lmtK= 1.4 u4=   0% b4e=28.46 exl=15.16 pf=0/0 GHz=3.90
+[OK 188] kv split_4_4 wb_lmt     H=4 get256 W=512 r=2 |  11.36 Mrps p50=54.85 p99=64.55 hrtt=45.35us | lmtK= 3.8 u4=   0% b4e=35.07 exl=20.74 pf=0/0 GHz=3.90
+[OK 189] kv split_4_4 wb_lmt     H=1 get64  W=  1 r=2 |   0.21 Mrps p50= 4.71 p99= 4.89 hrtt=1.04us | lmtK= 1.0 u4=   0% b4e=2914.21 exl=14.21 pf=0/0 GHz=3.90
+[OK 190] kv split_4_4 wb_lmt     H=1 get256 W=  1 r=2 |   0.20 Mrps p50= 4.93 p99= 5.11 hrtt=1.14us | lmtK= 1.0 u4=   0% b4e=3033.90 exl=20.55 pf=0/0 GHz=3.89
+[OK 191] kv split_4_4 wb_mbuf    H=4 get64  W=512 r=2 |  30.39 Mrps p50=16.25 p99=21.05 hrtt=4.42us | lmtK= 0.0 u4=   0% b4e=3.63 exl=20.17 pf=0/0 GHz=3.90
+[OK 192] kv split_4_4 wb_mbuf    H=4 get256 W=512 r=2 |  21.07 Mrps p50=23.55 p99=29.75 hrtt=10.38us | lmtK= 0.0 u4=   0% b4e=5.18 exl=26.93 pf=0/0 GHz=3.89
+[OK 193] kv split_4_4 wb_mbuf    H=1 get64  W=  1 r=2 |   0.19 Mrps p50= 5.05 p99= 5.34 hrtt=0.98us | lmtK= 0.0 u4=   0% b4e=3128.98 exl=21.84 pf=0/0 GHz=3.90
+[OK 194] kv split_4_4 wb_mbuf    H=1 get256 W=  1 r=2 |   0.19 Mrps p50= 5.26 p99= 5.54 hrtt=1.14us | lmtK= 0.0 u4=   0% b4e=3868.49 exl=34.44 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_8 nc_mrv272  H=4 get64  W=512 r=2 |  21.40 Mrps p50=23.95 p99=26.05 hrtt=18.46us | lmtK= 1.1 u4=   5% b4e=13.87 exl=13.29 pf=0/0 GHz=3.77 errs=['host_min_ghz=3.772']
+[OK 195] kv split_4_8 nc_mrv272  H=4 get64  W=512 r=2 |  21.39 Mrps p50=23.95 p99=26.05 hrtt=18.48us | lmtK= 1.1 u4=   5% b4e=14.09 exl=13.29 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_8 nc_mrv272  H=4 get256 W=512 r=2 |  21.72 Mrps p50=25.15 p99=34.95 hrtt=14.96us | lmtK= 2.6 u4=  64% b4e=22.43 exl=15.80 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 196] kv split_4_8 nc_mrv272  H=4 get256 W=512 r=2 |  21.73 Mrps p50=25.15 p99=34.95 hrtt=14.96us | lmtK= 2.6 u4=  64% b4e=11.01 exl=15.77 pf=0/0 GHz=3.90
+[OK 197] kv split_4_8 wb_lmt     H=4 get64  W=512 r=2 |  13.17 Mrps p50=38.75 p99=50.45 hrtt=33.65us | lmtK= 1.0 u4=   0% b4e=71.87 exl=15.13 pf=0/0 GHz=3.88
+[RETRY 1] kv split_4_8 wb_lmt     H=4 get256 W=512 r=2 |  11.78 Mrps p50=51.45 p99=64.15 hrtt=41.95us | lmtK= 3.1 u4=   0% b4e=134.67 exl=20.91 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 198] kv split_4_8 wb_lmt     H=4 get256 W=512 r=2 |  11.81 Mrps p50=51.35 p99=64.15 hrtt=41.95us | lmtK= 3.1 u4=   0% b4e=77.25 exl=20.90 pf=0/0 GHz=3.89
+[OK 199] kv split_4_8 wb_mbuf    H=4 get64  W=512 r=2 |  13.17 Mrps p50=38.95 p99=50.05 hrtt=33.65us | lmtK= 0.0 u4=   0% b4e=47.21 exl=22.38 pf=0/0 GHz=3.90
+[OK 200] kv split_4_8 wb_mbuf    H=4 get256 W=512 r=2 |  10.43 Mrps p50=57.55 p99=77.45 hrtt=46.15us | lmtK= 0.0 u4=   0% b4e=73.87 exl=30.87 pf=0/0 GHz=3.89
+[OK 201] kv split_8_8 nc_mrv272  H=4 get64  W=512 r=2 |  23.77 Mrps p50=21.45 p99=23.65 hrtt=16.12us | lmtK= 1.2 u4=  16% b4e=12.07 exl=13.54 pf=0/0 GHz=3.88
+[OK 202] kv split_8_8 nc_mrv272  H=4 get256 W=512 r=2 |  21.78 Mrps p50=24.95 p99=34.95 hrtt=15.26us | lmtK= 2.8 u4=  67% b4e=11.13 exl=16.05 pf=0/0 GHz=3.90
+[OK 203] kv split_8_8 wb_lmt     H=4 get64  W=512 r=2 |  13.06 Mrps p50=38.95 p99=42.75 hrtt=34.35us | lmtK= 1.1 u4=   0% b4e=73.26 exl=15.51 pf=0/0 GHz=3.90
+[OK 204] kv split_8_8 wb_lmt     H=4 get256 W=512 r=2 |  11.90 Mrps p50=50.95 p99=64.55 hrtt=41.75us | lmtK= 3.3 u4=   0% b4e=76.35 exl=21.11 pf=0/0 GHz=3.88
+[OK 205] kv split_8_8 wb_mbuf    H=4 get64  W=512 r=2 |  13.09 Mrps p50=39.15 p99=45.05 hrtt=34.25us | lmtK= 0.0 u4=   0% b4e=49.13 exl=22.88 pf=0/0 GHz=3.90
+[OK 206] kv split_8_8 wb_mbuf    H=4 get256 W=512 r=2 |  10.21 Mrps p50=57.85 p99=77.75 hrtt=46.65us | lmtK= 0.0 u4=   0% b4e=78.64 exl=30.83 pf=0/0 GHz=3.89
+[RETRY 1] kv 4mixed    nc_u1_lmt  H=4 get64  W=512 r=2 |  22.26 Mrps p50=22.65 p99=27.15 hrtt=7.59us | lmtK=16.0 u4=   0% b4e=3.05 exl=10.13 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 2] kv 4mixed    nc_u1_lmt  H=4 get64  W=512 r=2 |  22.22 Mrps p50=22.75 p99=27.25 hrtt=7.75us | lmtK=16.0 u4=   0% b4e=3.04 exl=10.17 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 3] kv 4mixed    nc_u1_lmt  H=4 get64  W=512 r=2 |  22.26 Mrps p50=22.75 p99=27.15 hrtt=7.91us | lmtK=16.0 u4=   0% b4e=3.36 exl=10.13 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[RETRY 4] kv 4mixed    nc_u1_lmt  H=4 get64  W=512 r=2 |  22.26 Mrps p50=22.75 p99=27.15 hrtt=7.62us | lmtK=16.0 u4=   0% b4e=3.46 exl=10.19 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 207] kv 4mixed    nc_u1_lmt  H=4 get64  W=512 r=2 |  22.26 Mrps p50=22.75 p99=27.25 hrtt=7.67us | lmtK=16.0 u4=   0% b4e=1.94 exl=10.16 pf=0/0 GHz=3.90
+[OK 208] kv 4mixed    nc_u1_lmt  H=4 get256 W=512 r=2 |  16.30 Mrps p50=30.85 p99=36.95 hrtt=11.49us | lmtK=16.0 u4=   0% b4e=1.01 exl=13.21 pf=0/0 GHz=3.90
+[OK 209] kv split_4_4 nc_u1_lmt  H=4 get64  W=512 r=2 |  40.57 Mrps p50=12.10 p99=16.07 hrtt=1.10us | lmtK=14.1 u4=   0% b4e=1.66 exl=11.56 pf=0/0 GHz=3.90
+[OK 210] kv split_4_4 nc_u1_lmt  H=4 get256 W=512 r=2 |  27.52 Mrps p50=18.02 p99=21.45 hrtt=9.96us | lmtK=16.0 u4=   0% b4e=1.30 exl=15.58 pf=0/0 GHz=3.90
+[OK 211] kv 4mixed    nc_u1_lmt  H=1 get64  W=  1 r=2 |   0.20 Mrps p50= 4.79 p99= 4.93 hrtt=0.98us | lmtK= 1.0 u4=   0% b4e=237.84 exl=11.42 pf=0/0 GHz=3.90
+[OK 212] kv 4mixed    nc_u1_lmt  H=1 get256 W=  1 r=2 |   0.20 Mrps p50= 4.97 p99= 5.18 hrtt=1.10us | lmtK= 1.0 u4=   0% b4e=245.12 exl=16.39 pf=0/0 GHz=3.90
+[OK 213] kv 4mixed    nc_vec4    H=4 get64  W=512 r=2 |  25.13 Mrps p50=19.95 p99=24.15 hrtt=6.79us | lmtK=15.9 u4= 100% b4e=0.84 exl=9.94 pf=0/0 GHz=3.89
+[OK 214] kv 4mixed    nc_vec4    H=4 get256 W=512 r=2 |  18.35 Mrps p50=27.45 p99=33.45 hrtt=9.62us | lmtK=16.0 u4= 100% b4e=1.15 exl=12.75 pf=0/0 GHz=3.89
+[OK 215] kv split_4_4 nc_vec4    H=4 get64  W=512 r=2 |  41.07 Mrps p50=11.91 p99=16.07 hrtt=1.10us | lmtK= 3.5 u4=  72% b4e=2.16 exl=11.13 pf=0/0 GHz=3.90
+[OK 216] kv split_4_4 nc_vec4    H=4 get256 W=512 r=2 |  34.87 Mrps p50=14.06 p99=17.54 hrtt=4.79us | lmtK=15.9 u4= 100% b4e=1.18 exl=14.82 pf=0/0 GHz=3.90
+[OK 217] kv 4mixed    nc_u1_mbuf H=4 get64  W=512 r=2 |  18.22 Mrps p50=27.75 p99=33.45 hrtt=9.95us | lmtK= 0.0 u4=   0% b4e=0.92 exl=12.16 pf=0/0 GHz=3.88
+[RETRY 1] kv 4mixed    nc_u1_mbuf H=4 get256 W=512 r=2 |  12.91 Mrps p50=37.85 p99=45.85 hrtt=14.68us | lmtK= 0.0 u4=   0% b4e=5.92 exl=18.75 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=2', 'client.lost=2']
+[OK 218] kv 4mixed    nc_u1_mbuf H=4 get256 W=512 r=2 |  12.87 Mrps p50=38.35 p99=46.65 hrtt=14.71us | lmtK= 0.0 u4=   0% b4e=1.25 exl=19.00 pf=0/0 GHz=3.89
+[OK 219] kv split_4_4 nc_u1_mbuf H=4 get64  W=512 r=2 |  22.83 Mrps p50=21.85 p99=26.55 hrtt=10.48us | lmtK= 0.0 u4=   0% b4e=1.71 exl=20.36 pf=0/0 GHz=3.89
+[RETRY 1] kv split_4_4 nc_u1_mbuf H=4 get256 W=512 r=2 |  14.26 Mrps p50=34.85 p99=41.55 hrtt=22.15us | lmtK= 0.0 u4=   0% b4e=11.33 exl=27.21 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 220] kv split_4_4 nc_u1_mbuf H=4 get256 W=512 r=2 |  14.27 Mrps p50=35.05 p99=41.65 hrtt=22.75us | lmtK= 0.0 u4=   0% b4e=2.67 exl=27.16 pf=0/0 GHz=3.89
+[RETRY 1] kv split_4_8 nc_u1_mbuf H=4 get64  W=512 r=2 |  36.16 Mrps p50=13.41 p99=20.15 hrtt=1.90us | lmtK= 0.0 u4=   0% b4e=8.87 exl=20.11 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=2']
+[RETRY 2] kv split_4_8 nc_u1_mbuf H=4 get64  W=512 r=2 |  36.27 Mrps p50=13.43 p99=20.25 hrtt=1.91us | lmtK= 0.0 u4=   0% b4e=8.99 exl=20.22 pf=0/0 GHz=3.88 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 221] kv split_4_8 nc_u1_mbuf H=4 get64  W=512 r=2 |  36.23 Mrps p50=13.45 p99=20.25 hrtt=1.91us | lmtK= 0.0 u4=   0% b4e=2.40 exl=20.17 pf=0/0 GHz=3.90
+[RETRY 1] kv split_4_8 nc_u1_mbuf H=4 get256 W=512 r=2 |  26.75 Mrps p50=18.02 p99=27.35 hrtt=4.53us | lmtK= 0.0 u4=   0% b4e=11.86 exl=27.61 pf=0/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 222] kv split_4_8 nc_u1_mbuf H=4 get256 W=512 r=2 |  26.77 Mrps p50=18.05 p99=27.35 hrtt=4.55us | lmtK= 0.0 u4=   0% b4e=2.84 exl=27.68 pf=0/0 GHz=3.90
+[OK 223] kv 4mixed    sdp_fair   H=4 get64  W=512 r=2 |  15.13 Mrps p50=33.45 p99=40.95 hrtt=16.59us | lmtK= 0.0 u4=   0% b4e=0.00 exl=20.19 pf=0/0 GHz=3.90
+[RETRY 1] kv 4mixed    sdp_fair   H=4 get256 W=512 r=2 |  13.13 Mrps p50=38.05 p99=46.55 hrtt=20.25us | lmtK= 0.0 u4=   0% b4e=0.00 exl=30.44 pf=4/0 GHz=3.89 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1', 'host.minor_pf=4']
+[RETRY 2] kv 4mixed    sdp_fair   H=4 get256 W=512 r=2 |  13.11 Mrps p50=37.95 p99=46.55 hrtt=20.15us | lmtK= 0.0 u4=   0% b4e=0.00 exl=30.43 pf=0/0 GHz=3.90 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1']
+[OK 224] kv 4mixed    sdp_fair   H=4 get256 W=512 r=2 |  13.17 Mrps p50=37.85 p99=46.45 hrtt=20.15us | lmtK= 0.0 u4=   0% b4e=0.00 exl=30.39 pf=0/0 GHz=3.90
+[OK 225] kv 4mixed    sdp_fair   H=1 get64  W=  1 r=2 |   0.10 Mrps p50= 9.52 p99=10.98 hrtt=5.08us | lmtK= 0.0 u4=   0% b4e=0.00 exl=35.25 pf=0/0 GHz=3.90
+[OK 226] kv 4mixed    sdp_fair   H=1 get256 W=  1 r=2 |   0.10 Mrps p50= 9.62 p99=11.14 hrtt=5.17us | lmtK= 0.0 u4=   0% b4e=0.00 exl=40.99 pf=0/0 GHz=3.90
+[OK 227] mc 4mixed    nc_mrv272  H=1 get8   W=  1 r=2 |   0.19 Mrps p50= 5.00 p99= 5.25 hrtt=1.27us | lmtK= 1.0 u4=   0% b4e=250.10 exl=10.01 pf=0/0 GHz=3.90
+[OK 228] mc 4mixed    nc_mrv272  H=1 get8   W=512 r=2 |   3.47 Mrps p50=152.95 p99=166.15 hrtt=147.05us | lmtK= 4.0 u4=  75% b4e=22.83 exl=10.09 pf=0/0 GHz=3.90
+[OK 229] mc 4mixed    nc_mrv272  H=4 get8   W=512 r=2 |  14.65 Mrps p50=34.35 p99=37.95 hrtt=26.35us | lmtK=10.7 u4=  94% b4e=3.06 exl=9.82 pf=0/0 GHz=3.90
+[RETRY 1] mc 4mixed    wb_lmt     H=1 get8   W=  1 r=2 |   0.20 Mrps p50= 5.00 p99= 5.22 hrtt=1.27us | lmtK= 1.0 u4=   0% b4e=1346.80 exl=12.38 pf=1/0 GHz=3.90 errs=['host.minor_pf=1']
+[OK 230] mc 4mixed    wb_lmt     H=1 get8   W=  1 r=2 |   0.20 Mrps p50= 5.00 p99= 5.22 hrtt=1.27us | lmtK= 1.0 u4=   0% b4e=1353.15 exl=11.11 pf=0/0 GHz=3.90
+[OK 231] mc 4mixed    wb_lmt     H=1 get8   W=512 r=2 |   3.47 Mrps p50=151.95 p99=169.65 hrtt=145.45us | lmtK= 5.7 u4=   0% b4e=64.46 exl=11.08 pf=0/0 GHz=3.90
+[OK 232] mc 4mixed    wb_lmt     H=4 get8   W=512 r=2 |  14.67 Mrps p50=34.25 p99=39.05 hrtt=26.35us | lmtK=15.8 u4=   0% b4e=12.32 exl=10.07 pf=0/0 GHz=3.88
+[RETRY 1] mc 4mixed    wb_mbuf    H=1 get8   W=  1 r=2 |   0.19 Mrps p50= 5.04 p99= 5.28 hrtt=1.28us | lmtK= 0.0 u4=   0% b4e=1337.20 exl=12.34 pf=1/0 GHz=3.89 errs=['host.minor_pf=1']
+[OK 233] mc 4mixed    wb_mbuf    H=1 get8   W=  1 r=2 |   0.19 Mrps p50= 5.08 p99= 5.33 hrtt=1.28us | lmtK= 0.0 u4=   0% b4e=1339.68 exl=12.19 pf=0/0 GHz=3.89
+[OK 234] mc 4mixed    wb_mbuf    H=1 get8   W=512 r=2 |   3.42 Mrps p50=154.85 p99=167.35 hrtt=148.35us | lmtK= 0.0 u4=   0% b4e=60.62 exl=11.80 pf=0/0 GHz=3.90
+[RETRY 1] mc 4mixed    wb_mbuf    H=4 get8   W=512 r=2 |  14.50 Mrps p50=34.65 p99=39.75 hrtt=23.35us | lmtK= 0.0 u4=   0% b4e=7.18 exl=10.87 pf=17/0 GHz=3.88 errs=['host.minor_pf=17']
+[OK 235] mc 4mixed    wb_mbuf    H=4 get8   W=512 r=2 |  14.79 Mrps p50=34.05 p99=38.35 hrtt=22.95us | lmtK= 0.0 u4=   0% b4e=6.86 exl=10.78 pf=0/0 GHz=3.89
+[RETRY 1] mc split_4_4 nc_mrv272  H=4 get8   W=512 r=2 |  14.54 Mrps p50=34.55 p99=37.35 hrtt=27.45us | lmtK=10.7 u4=  94% b4e=11.93 exl=10.29 pf=10/0 GHz=3.90 errs=['host.minor_pf=10']
+[OK 236] mc split_4_4 nc_mrv272  H=4 get8   W=512 r=2 |  14.61 Mrps p50=34.35 p99=38.15 hrtt=26.95us | lmtK=10.7 u4=  94% b4e=11.74 exl=10.28 pf=0/0 GHz=3.89
+[OK 237] mc split_4_4 wb_lmt     H=4 get8   W=512 r=2 |  14.76 Mrps p50=33.95 p99=37.45 hrtt=26.45us | lmtK=15.9 u4=   0% b4e=31.28 exl=11.20 pf=0/0 GHz=3.89
+[OK 238] mc split_4_4 wb_mbuf    H=4 get8   W=512 r=2 |  14.74 Mrps p50=34.15 p99=39.15 hrtt=24.55us | lmtK= 0.0 u4=   0% b4e=17.56 exl=17.44 pf=0/0 GHz=3.89
+[RETRY 1] mc split_8_8 nc_mrv272  H=8 get8   W=512 r=2 |  27.85 Mrps p50=17.36 p99=21.65 hrtt=7.95us | lmtK= 9.5 u4=  93% b4e=20.26 exl=10.69 pf=0/0 GHz=3.83 errs=['client.rc=2', 'phy.rx_crc_err=1', 'client.lost=1', 'host_min_ghz=3.834']
+[OK 239] mc split_8_8 nc_mrv272  H=8 get8   W=512 r=2 |  28.09 Mrps p50=17.27 p99=21.45 hrtt=7.96us | lmtK= 9.5 u4=  93% b4e=12.27 exl=10.73 pf=0/0 GHz=3.88
+[OK 240] mc split_8_8 nc_mrv272  bm0 H=8 get8   W=512 r=2 |  18.87 Mrps p50=27.05 p99=28.65 hrtt=22.65us | lmtK= 1.0 u4=   1% b4e=14.83 exl=11.71 pf=0/0 GHz=3.87
+[OK 241] mc split_8_8 wb_lmt     H=8 get8   W=512 r=2 |  27.96 Mrps p50=17.23 p99=21.55 hrtt=7.62us | lmtK=13.8 u4=   0% b4e=32.69 exl=11.63 pf=0/0 GHz=3.88
+[OK 242] mc split_8_8 wb_lmt     bm0 H=8 get8   W=512 r=2 |  13.05 Mrps p50=39.05 p99=41.15 hrtt=34.95us | lmtK= 1.0 u4=   0% b4e=63.66 exl=13.60 pf=0/0 GHz=3.85
+[OK 243] mc split_8_8 wb_mbuf    H=8 get8   W=512 r=2 |  25.18 Mrps p50=19.73 p99=25.65 hrtt=8.14us | lmtK= 0.0 u4=   0% b4e=22.56 exl=18.34 pf=0/0 GHz=3.89
+[RETRY 1] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=2 |  14.11 Mrps p50=39.05 p99=41.65 hrtt=34.65us | lmtK= 0.0 u4=   0% b4e=29.55 exl=19.51 pf=7/0 GHz=3.83 errs=['host.minor_pf=7', 'host_min_ghz=3.827']
+[RETRY 2] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=2 |  15.07 Mrps p50=38.85 p99=41.55 hrtt=34.35us | lmtK= 0.0 u4=   0% b4e=26.12 exl=19.32 pf=5/0 GHz=3.88 errs=['host.minor_pf=5']
+[OK 244] mc split_8_8 wb_mbuf    bm0 H=8 get8   W=512 r=2 |  17.12 Mrps p50=24.45 p99=41.15 hrtt=19.16us | lmtK= 0.0 u4=   0% b4e=19.24 exl=19.08 pf=0/0 GHz=3.89
+[RETRY 1] mc 4mixed    nc_u1_lmt  H=4 get8   W=512 r=2 |  14.70 Mrps p50=34.25 p99=37.45 hrtt=24.65us | lmtK=16.0 u4=   0% b4e=2.62 exl=9.65 pf=9/0 GHz=3.90 errs=['host.minor_pf=9']
+[OK 245] mc 4mixed    nc_u1_lmt  H=4 get8   W=512 r=2 |  14.82 Mrps p50=33.95 p99=36.95 hrtt=24.05us | lmtK=16.0 u4=   0% b4e=2.61 exl=9.67 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 nc_u1_lmt  H=4 get8   W=512 r=2 |  14.73 Mrps p50=34.05 p99=38.55 hrtt=26.65us | lmtK=16.0 u4=   0% b4e=7.78 exl=10.32 pf=13/0 GHz=3.89 errs=['host.minor_pf=13']
+[OK 246] mc split_4_4 nc_u1_lmt  H=4 get8   W=512 r=2 |  14.76 Mrps p50=33.95 p99=38.45 hrtt=26.25us | lmtK=16.0 u4=   0% b4e=7.70 exl=10.31 pf=0/0 GHz=3.89
+[OK 247] mc 4mixed    nc_u1_lmt  H=1 get8   W=  1 r=2 |   0.19 Mrps p50= 5.04 p99= 5.28 hrtt=1.27us | lmtK= 1.0 u4=   0% b4e=253.50 exl=10.27 pf=0/0 GHz=3.88
+[OK 248] mc 4mixed    nc_vec4    H=4 get8   W=512 r=2 |  14.79 Mrps p50=34.05 p99=38.15 hrtt=25.85us | lmtK=10.7 u4=  94% b4e=2.73 exl=9.38 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 nc_vec4    H=4 get8   W=512 r=2 |  14.60 Mrps p50=34.35 p99=38.85 hrtt=26.95us | lmtK=10.7 u4=  94% b4e=11.89 exl=9.81 pf=8/0 GHz=3.89 errs=['host.minor_pf=8']
+[OK 249] mc split_4_4 nc_vec4    H=4 get8   W=512 r=2 |  14.72 Mrps p50=34.15 p99=37.05 hrtt=26.45us | lmtK=10.7 u4=  94% b4e=11.88 exl=9.81 pf=0/0 GHz=3.90
+[OK 250] mc 4mixed    nc_u1_mbuf H=4 get8   W=512 r=2 |  14.69 Mrps p50=34.25 p99=38.65 hrtt=21.65us | lmtK= 0.0 u4=   0% b4e=2.51 exl=10.11 pf=0/0 GHz=3.90
+[RETRY 1] mc split_4_4 nc_u1_mbuf H=4 get8   W=512 r=2 |  14.71 Mrps p50=34.25 p99=38.15 hrtt=24.35us | lmtK= 0.0 u4=   0% b4e=4.46 exl=16.63 pf=11/0 GHz=3.90 errs=['host.minor_pf=11']
+[OK 251] mc split_4_4 nc_u1_mbuf H=4 get8   W=512 r=2 |  14.77 Mrps p50=34.05 p99=38.75 hrtt=23.45us | lmtK= 0.0 u4=   0% b4e=4.53 exl=16.69 pf=0/0 GHz=3.88
+[OK 252] mc split_8_8 nc_u1_mbuf bm0 H=8 get8   W=512 r=2 |  21.19 Mrps p50=23.85 p99=28.05 hrtt=18.32us | lmtK= 0.0 u4=   0% b4e=3.35 exl=17.70 pf=0/0 GHz=3.87
+[OK 253] mc 4mixed    sdp_fair   H=1 get8   W=  1 r=2 |   0.10 Mrps p50= 9.65 p99=10.39 hrtt=5.34us | lmtK= 0.0 u4=   0% b4e=0.00 exl=36.90 pf=0/0 GHz=3.90
+[OK 254] mc 4mixed    sdp_fair   H=1 get8   W=512 r=2 |   3.83 Mrps p50=133.05 p99=162.85 hrtt=121.65us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.64 pf=0/0 GHz=3.89
+[RETRY 1] mc 4mixed    sdp_fair   H=4 get8   W=512 r=2 |  14.04 Mrps p50=35.75 p99=43.15 hrtt=22.25us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.04 pf=3/0 GHz=3.90 errs=['host.minor_pf=3']
+[OK 255] mc 4mixed    sdp_fair   H=4 get8   W=512 r=2 |  14.12 Mrps p50=35.55 p99=42.95 hrtt=22.05us | lmtK= 0.0 u4=   0% b4e=0.00 exl=19.02 pf=0/0 GHz=3.90
