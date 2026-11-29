@@ -1,0 +1,63 @@
+=== CN106 REFLECTOR-RS CHECK ===
+root      445313       1  0 19:09 ?        00:00:00 tmux new-session -d -s refl /root/bench/reflector-rs -l 3 -a 0002:01:00.2 --file-prefix=refl
+root      445314  445313 97 19:09 pts/0    00:00:14 /root/bench/reflector-rs -l 3 -a 0002:01:00.2 --file-prefix=refl
+--- tmux refl ---
+EAL: Detected CPU lcores: 24
+EAL: Detected NUMA nodes: 1
+EAL: Detected static linkage of DPDK
+EAL: Multi-process socket /var/run/dpdk/refl/mp_socket
+EAL: Selected IOVA mode 'VA'
+EAL: VFIO support initialized
+EAL: Using IOMMU type 1 (Type 1)
+CNXK: RoC Model: cn10ka_b0 (HW_PLATFORM)
+reflector running on port 0
+
+=== EDAC SNAPSHOT T0 (2026-11-29T03:13:44.228980+00:00) ===
+[HOST]
+mc0:ce=0:ue=0
+mc1:ce=0:ue=0
+mc2:ce=0:ue=0
+mc3:ce=0:ue=0
+mc4:ce=0:ue=0
+mc5:ce=0:ue=0
+mc6:ce=0:ue=0
+mc7:ce=0:ue=0
+[CARD]
+ea/ea0/ce_count=0
+ea/ea0/ue_count=62
+mc/mc0/ce_count=0
+mc/mc0/ue_count=0
+llc/llc0/ce_count=0
+llc/llc0/ue_count=0
+mdc/mdc0/ce_count=0
+mdc/mdc0/ue_count=0
+gic/gic0/ce_count=0
+gic/gic0/ue_count=0
+cpu_all/ce_count=0
+cpu_all/ue_count=0
+
+=== EDAC SNAPSHOT T1 (2026-11-29T03:14:06.505116+00:00, +22s) ===
+[HOST]
+mc0:ce=0:ue=0
+mc1:ce=0:ue=0
+mc2:ce=0:ue=0
+mc3:ce=0:ue=0
+mc4:ce=0:ue=0
+mc5:ce=0:ue=0
+mc6:ce=0:ue=0
+mc7:ce=0:ue=0
+[CARD]
+ea/ea0/ce_count=0
+ea/ea0/ue_count=62
+mc/mc0/ce_count=0
+mc/mc0/ue_count=0
+llc/llc0/ce_count=0
+llc/llc0/ue_count=0
+mdc/mdc0/ce_count=0
+mdc/mdc0/ue_count=0
+gic/gic0/ce_count=0
+gic/gic0/ue_count=0
+cpu_all/ce_count=0
+cpu_all/ue_count=0
+
+=== ZERO DELTA AUDIT: host=True, card=True ===

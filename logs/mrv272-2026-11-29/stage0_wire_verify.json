@@ -1,0 +1,122 @@
+[
+  {
+    "name": "s0_nc_adapt_u4_reg",
+    "bar4_mode": "nc",
+    "poll_mode": "adapt-u4",
+    "lmt_path": "reg",
+    "verify": {
+      "want": 10000,
+      "rx": 10000,
+      "len_ok": 10000,
+      "seq_ok": 10000,
+      "tag_ok": 10000,
+      "bit47_zero_phase1": 2930,
+      "bit47_one_phase1": 2974,
+      "bit47_zero_phase0": 2023,
+      "bit47_one_phase0": 2073
+    },
+    "phy_crc_err": 0,
+    "card_corrupt": 0,
+    "card_ooo": 0,
+    "card_eth_hw_err": 0,
+    "card_partial": 4,
+    "ok": true,
+    "ready": "MRV272_CARD READY topo=sf1c bar4=nc poll=adapt-u4 lmt=reg tx=lmt-imm mode=oneway cores=1 dyn_max=16"
+  },
+  {
+    "name": "s0_nc_u1_inplace",
+    "bar4_mode": "nc",
+    "poll_mode": "u1",
+    "lmt_path": "inplace",
+    "verify": {
+      "want": 10000,
+      "rx": 10000,
+      "len_ok": 10000,
+      "seq_ok": 10000,
+      "tag_ok": 10000,
+      "bit47_zero_phase1": 2930,
+      "bit47_one_phase1": 2974,
+      "bit47_zero_phase0": 2023,
+      "bit47_one_phase0": 2073
+    },
+    "phy_crc_err": 0,
+    "card_corrupt": 0,
+    "card_ooo": 0,
+    "card_eth_hw_err": 0,
+    "card_partial": 0,
+    "ok": true,
+    "ready": "MRV272_CARD READY topo=sf1c bar4=nc poll=u1 lmt=inplace tx=lmt-imm mode=oneway cores=1 dyn_max=16"
+  },
+  {
+    "name": "s0_nc_adapt_inplace",
+    "bar4_mode": "nc",
+    "poll_mode": "adapt-u4",
+    "lmt_path": "inplace",
+    "verify": {
+      "want": 10000,
+      "rx": 10000,
+      "len_ok": 10000,
+      "seq_ok": 10000,
+      "tag_ok": 10000,
+      "bit47_zero_phase1": 2930,
+      "bit47_one_phase1": 2974,
+      "bit47_zero_phase0": 2023,
+      "bit47_one_phase0": 2073
+    },
+    "phy_crc_err": 0,
+    "card_corrupt": 0,
+    "card_ooo": 0,
+    "card_eth_hw_err": 0,
+    "card_partial": 0,
+    "ok": true,
+    "ready": "MRV272_CARD READY topo=sf1c bar4=nc poll=adapt-u4 lmt=inplace tx=lmt-imm mode=oneway cores=1 dyn_max=16"
+  },
+  {
+    "name": "s0_wb_ldar_reg",
+    "bar4_mode": "wb",
+    "poll_mode": "u1",
+    "lmt_path": "reg",
+    "verify": {
+      "want": 10000,
+      "rx": 10000,
+      "len_ok": 10000,
+      "seq_ok": 10000,
+      "tag_ok": 10000,
+      "bit47_zero_phase1": 2930,
+      "bit47_one_phase1": 2974,
+      "bit47_zero_phase0": 2023,
+      "bit47_one_phase0": 2073
+    },
+    "phy_crc_err": 0,
+    "card_corrupt": 0,
+    "card_ooo": 0,
+    "card_eth_hw_err": 0,
+    "card_partial": 0,
+    "ok": true,
+    "ready": "MRV272_CARD READY topo=sf1c bar4=wb poll=u1 lmt=reg tx=lmt-imm mode=oneway cores=1 dyn_max=16"
+  },
+  {
+    "name": "s0_nc_u1_ffi_baseline",
+    "bar4_mode": "nc",
+    "poll_mode": "u1",
+    "lmt_path": "ffi-baseline",
+    "verify": {
+      "want": 10000,
+      "rx": 10000,
+      "len_ok": 10000,
+      "seq_ok": 10000,
+      "tag_ok": 10000,
+      "bit47_zero_phase1": 2930,
+      "bit47_one_phase1": 2974,
+      "bit47_zero_phase0": 2023,
+      "bit47_one_phase0": 2073
+    },
+    "phy_crc_err": 0,
+    "card_corrupt": 0,
+    "card_ooo": 0,
+    "card_eth_hw_err": 0,
+    "card_partial": 6,
+    "ok": true,
+    "ready": "MRV272_CARD READY topo=sf1c bar4=nc poll=u1 lmt=ffi-baseline tx=lmt-imm mode=oneway cores=1 dyn_max=16"
+  }
+]

@@ -1506,6 +1506,91 @@ dpdk_sys_cn10k_fire_prepared(const struct dpdk_sys_lmt_prepared *prep)
 	}
 }
 
+static inline void
+dpdk_sys_cn10k_dsb_st(void)
+{
+	asm volatile("dsb st" ::: "memory");
+}
+
+/* Write a complete 60 B L2 (64 B wire) frame directly into hardware LMT line
+ * `lmt_id + line_idx` using `NIX_SEND_IMM_S` with `apad = 6` (`dw_m1 = 5`, 96 B SQE).
+ */
+static inline void
+dpdk_sys_cn10k_lmt_write_imm60_apad6(const struct dpdk_sys_cn10k_txq_info *info,
+				     uint16_t lmt_id, uint16_t line_idx,
+				     const uint64_t hdr48[6],
+				     uint64_t seq, uint64_t tag, uint16_t flow_id)
+{
+	volatile uint64_t *line = (volatile uint64_t *)((uintptr_t)info->lmt_base +
+				  ((uint64_t)(lmt_id + line_idx) << 7));
+	line[0] = (info->send_hdr_w0 & 0xFFFFF00000000000ULL) | (5ULL << 40) | (1ULL << 19) | 60ULL;
+	line[1] = 0;
+	line[2] = (3ULL << 60) | (6ULL << 16) | 60ULL;
+	line[3] = hdr48[0];
+	line[4] = hdr48[1];
+	line[5] = hdr48[2];
+	line[6] = hdr48[3];
+	line[7] = hdr48[4];
+	line[8] = hdr48[5];
+	line[9] = seq;
+	line[10] = tag;
+	line[11] = (uint64_t)flow_id;
+}
+
+/* Write an arbitrary `l2_len` (`60..=104` B, wire `64..=108` B) frame directly
+ * into hardware LMT line `lmt_id + line_idx` using `NIX_SEND_IMM_S` (`apad = 0`).
+ * Returns `dw_m1` (`5` for 60 B, `7` for 104 B).
+ */
+static inline uint8_t
+dpdk_sys_cn10k_lmt_write_imm_raw(const struct dpdk_sys_cn10k_txq_info *info,
+				 uint16_t lmt_id, uint16_t line_idx,
+				 const uint8_t *pkt, uint16_t l2_len)
+{
+	if (l2_len > 104)
+		l2_len = 104;
+	uint16_t dwords = (uint16_t)((24u + l2_len + 15u) >> 4);
+	uint8_t dw_m1 = (uint8_t)(dwords - 1u);
+	uint64_t *line = (uint64_t *)((uintptr_t)info->lmt_base +
+			  ((uint64_t)(lmt_id + line_idx) << 7));
+	line[0] = (info->send_hdr_w0 & 0xFFFFF00000000000ULL) |
+		  ((uint64_t)dw_m1 << 40) | (1ULL << 19) | (uint64_t)l2_len;
+	line[1] = 0;
+	line[2] = (3ULL << 60) | (uint64_t)l2_len;
+	memcpy((uint8_t *)(line + 3), pkt, l2_len);
+	return dw_m1;
+}
+
+/* Flush `1..=32` consecutive hardware LMT lines of uniform size `(dw_m1 + 1) * 16 B`
+ * using 1 `STEORL` (`n <= 16`) or 2 back-to-back `STEORL`s (`17 <= n <= 32`) + `dsb st`.
+ */
+static inline void
+dpdk_sys_cn10k_lmt_flush_uniform(const struct dpdk_sys_cn10k_txq_info *info,
+				 uint16_t lmt_id, uint16_t n_lines, uint8_t dw_m1)
+{
+	if (n_lines == 0)
+		return;
+	if (n_lines > 32)
+		n_lines = 32;
+	const uint64_t d = (uint64_t)(dw_m1 & 0x7u);
+	const uint64_t pa = info->io_addr | (d << 4);
+	const uint64_t all15 = (d * 0x0000049249249249ULL) << 19;
+	if (n_lines <= 16) {
+		uint64_t mask = (n_lines == 1) ? 0ULL :
+				(((1ULL << (3u * (n_lines - 1u))) - 1ULL) << 19);
+		uint64_t data = (uint64_t)lmt_id | ((uint64_t)(n_lines - 1u) << 12) | (all15 & mask);
+		dpdk_sys_cn10k_lmt_steorl(data, pa);
+	} else {
+		uint64_t data0 = (uint64_t)lmt_id | (15ULL << 12) | all15;
+		dpdk_sys_cn10k_lmt_steorl(data0, pa);
+		uint16_t rem = (uint16_t)(n_lines - 16u);
+		uint64_t mask1 = (rem == 1) ? 0ULL :
+				 (((1ULL << (3u * (rem - 1u))) - 1ULL) << 19);
+		uint64_t data1 = (uint64_t)(lmt_id + 16u) | ((uint64_t)(rem - 1u) << 12) | (all15 & mask1);
+		dpdk_sys_cn10k_lmt_steorl(data1, pa);
+	}
+	dpdk_sys_cn10k_dsb_st();
+}
+
 struct dpdk_sys_cn10k_sso_hws_prefix {
 	uint64_t base;
 	uint32_t gw_wdata;
@@ -1698,6 +1783,10 @@ static inline struct dpdk_sys_lmt_prepared dpdk_sys_cn10k_prep_scalar_df1(const 
 static inline struct dpdk_sys_lmt_prepared dpdk_sys_cn10k_prep_vec4_df1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, const uint64_t *a, const uint16_t *b, uint16_t n) { struct dpdk_sys_lmt_prepared r={0,0,0}; (void)i;(void)l;(void)a;(void)b;(void)n; return r; }
 static inline struct dpdk_sys_lmt_prepared dpdk_sys_cn10k_prep_sg2_df1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, const uint64_t *a, const uint16_t *b, const uint64_t *c, const uint16_t *d, uint16_t n) { struct dpdk_sys_lmt_prepared r={0,0,0}; (void)i;(void)l;(void)a;(void)b;(void)c;(void)d;(void)n; return r; }
 static inline void dpdk_sys_cn10k_fire_prepared(const struct dpdk_sys_lmt_prepared *p) { (void)p; }
+static inline void dpdk_sys_cn10k_dsb_st(void) {}
+static inline void dpdk_sys_cn10k_lmt_write_imm60_apad6(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint64_t h[6], uint64_t s, uint64_t t, uint16_t f) { (void)i;(void)l;(void)x;(void)h;(void)s;(void)t;(void)f; }
+static inline uint8_t dpdk_sys_cn10k_lmt_write_imm_raw(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint8_t *p, uint16_t len) { (void)i;(void)l;(void)x;(void)p;(void)len; return 0; }
+static inline void dpdk_sys_cn10k_lmt_flush_uniform(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t n, uint8_t d) { (void)i;(void)l;(void)n;(void)d; }
 static inline int dpdk_sys_sso_init_ordered(uint8_t *d, uint8_t q, uint8_t p, uint32_t e, uint32_t *mq, uint32_t *mp) { (void)d;(void)q;(void)p;(void)e;(void)mq;(void)mp; return -1; }
 static inline uint64_t dpdk_sys_sso_hws_base(uint8_t d, uint8_t p) { (void)d;(void)p; return 0; }
 static inline uint16_t dpdk_sys_sso_enqueue_one(uint8_t d, uint8_t p, uint8_t q, uint8_t o, uint8_t s, uint32_t f, uint64_t u) { (void)d;(void)p;(void)q;(void)o;(void)s;(void)f;(void)u; return 0; }
