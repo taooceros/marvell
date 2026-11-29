@@ -1377,6 +1377,12 @@ dpdk_sys_cn10k_tx_fc_avail(const struct dpdk_sys_cn10k_txq_info *info)
 	int64_t avail = (int64_t)info->nb_sqb_bufs_adj - used;
 	return (avail << info->sqes_per_sqb_log2) - avail;
 }
+static inline uint64_t
+dpdk_sys_cn10k_tx_fc_used_sqbs(const struct dpdk_sys_cn10k_txq_info *info)
+{
+	const volatile uint64_t *fc_mem = (const volatile uint64_t *)(uintptr_t)info->fc_mem_addr;
+	return __atomic_load_n(fc_mem, __ATOMIC_RELAXED);
+}
 
 static inline void
 dpdk_sys_cn10k_lmt_steorl(uint64_t data, uint64_t pa)
@@ -1583,6 +1589,34 @@ dpdk_sys_cn10k_lmt_write_imm_raw(const struct dpdk_sys_cn10k_txq_info *info,
 	line[2] = (3ULL << 60) | (uint64_t)l2_len;
 	memcpy((uint8_t *)(line + 3), pkt, l2_len);
 	return dw_m1;
+}
+/* LMT-Hybrid (`256 B` wire / `252 B` L2 or any frame `> 108 B`):
+ * Inline 42 B Eth/IPv4/UDP header inside hardware LMT line `lmt_id + line_idx`
+ * (`NIX_SEND_IMM_S`, `apad = 6`, `size = 42`, padded to byte 80 / `line[10]`),
+ * followed by 1-seg zero-copy `NIX_SEND_SG_S (segs = 1, df = 1, LDD)` pointing
+ * to `pay_iova` (`pay_len` bytes). Total SQE = 96 B (`dw_m1 = 5`).
+ */
+static inline void
+dpdk_sys_cn10k_lmt_write_hybrid_imm_sg1(const struct dpdk_sys_cn10k_txq_info *info,
+					uint16_t lmt_id, uint16_t line_idx,
+					const uint64_t hdr48[6],
+					uint64_t pay_iova, uint16_t pay_len)
+{
+	uint64_t *line = (uint64_t *)((uintptr_t)info->lmt_base +
+			  ((uint64_t)(lmt_id + line_idx) << 7));
+	uint64_t total = 42ULL + (uint64_t)pay_len;
+	line[0] = (info->send_hdr_w0 & 0xFFFFF00000000000ULL) | (5ULL << 40) | (1ULL << 19) | total;
+	line[1] = 0;
+	line[2] = (3ULL << 60) | (6ULL << 16) | 42ULL;
+	line[3] = hdr48[0];
+	line[4] = hdr48[1];
+	line[5] = hdr48[2];
+	line[6] = hdr48[3];
+	line[7] = hdr48[4];
+	line[8] = hdr48[5];
+	line[9] = 0;
+	line[10] = (4ULL << 60) | (1ULL << 48) | (uint64_t)pay_len;
+	line[11] = pay_iova;
 }
 
 /* LMT-Hybrid for 62 B RoCEv2 UD header (`Eth14+IP20+UDP8+BTH12+DETH8`):
@@ -1857,6 +1891,7 @@ dpdk_sys_sso_stop_close(uint8_t dev_id)
 #else
 static inline int dpdk_sys_cn10k_txq_inspect(uint16_t p, uint16_t q, struct dpdk_sys_cn10k_txq_info *o) { (void)p;(void)q;(void)o; return -1; }
 static inline int64_t dpdk_sys_cn10k_tx_fc_avail(const struct dpdk_sys_cn10k_txq_info *i) { (void)i; return 0; }
+static inline uint64_t dpdk_sys_cn10k_tx_fc_used_sqbs(const struct dpdk_sys_cn10k_txq_info *i) { (void)i; return 0; }
 static inline void dpdk_sys_cn10k_lmt_steorl(uint64_t d, uint64_t p) { (void)d;(void)p; }
 static inline struct dpdk_sys_lmt_prepared dpdk_sys_cn10k_prep_scalar_df1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, const uint64_t *a, const uint16_t *b, uint16_t n) { struct dpdk_sys_lmt_prepared r={0,0,0}; (void)i;(void)l;(void)a;(void)b;(void)n; return r; }
 static inline struct dpdk_sys_lmt_prepared dpdk_sys_cn10k_prep_vec4_df1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, const uint64_t *a, const uint16_t *b, uint16_t n) { struct dpdk_sys_lmt_prepared r={0,0,0}; (void)i;(void)l;(void)a;(void)b;(void)n; return r; }
@@ -1865,6 +1900,7 @@ static inline void dpdk_sys_cn10k_fire_prepared(const struct dpdk_sys_lmt_prepar
 static inline void dpdk_sys_cn10k_dsb_st(void) {}
 static inline void dpdk_sys_cn10k_lmt_write_imm60_apad6(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint64_t h[6], uint64_t s, uint64_t t, uint16_t f) { (void)i;(void)l;(void)x;(void)h;(void)s;(void)t;(void)f; }
 static inline uint8_t dpdk_sys_cn10k_lmt_write_imm_raw(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint8_t *p, uint16_t len) { (void)i;(void)l;(void)x;(void)p;(void)len; return 0; }
+static inline void dpdk_sys_cn10k_lmt_write_hybrid_imm_sg1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint64_t h[6], uint64_t pi, uint16_t pl) { (void)i;(void)l;(void)x;(void)h;(void)pi;(void)pl; }
 static inline void dpdk_sys_cn10k_lmt_flush_uniform(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t n, uint8_t d) { (void)i;(void)l;(void)n;(void)d; }
 static inline void dpdk_sys_cn10k_lmt_write_hybrid_imm62_sg1(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t x, const uint64_t h[8], uint64_t pi, uint16_t pl) { (void)i;(void)l;(void)x;(void)h;(void)pi;(void)pl; }
 static inline void dpdk_sys_cn10k_lmt_flush_bank16_nodsb(const struct dpdk_sys_cn10k_txq_info *i, uint16_t l, uint16_t n, uint8_t d) { (void)i;(void)l;(void)n;(void)d; }

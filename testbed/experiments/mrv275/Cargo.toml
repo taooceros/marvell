@@ -1,0 +1,14 @@
+[package]
+name = "mrv275"
+description = "MRV-275: Core-direct LMT-IMM vs NIX0 async-read vec4 (scalar 8B tail-stash zero-writeback & BAR4 NC strb in-place + batch dsb st) on 64B and 256B"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
