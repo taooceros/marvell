@@ -1,0 +1,21 @@
+[package]
+name = "mrv291"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+
+[dependencies]
+dpdk-sys = { workspace = true }
+dpdk = { workspace = true }
+testbed = { workspace = true }
+mrv195 = { path = "../mrv195" }
+mrv206 = { path = "../mrv206" }
+mrv279 = { path = "../mrv279" }
+mrv281 = { path = "../mrv281" }
+mrv282 = { path = "../mrv282" }
+mrv283 = { path = "../mrv283" }
+mrv285 = { path = "../mrv285" }
+mrv290 = { path = "../mrv290" }
+clap = { workspace = true }
+ctrlc = { workspace = true }
+libc = { workspace = true }

@@ -361,6 +361,74 @@ class BatchRequestAccessor : public ::mica::processor::RequestAccessorInterface 
   mrv281_mica2_batch_stats_t* st_;
 };
 
+class ZcBatchRequestAccessor : public ::mica::processor::RequestAccessorInterface {
+ public:
+  ZcBatchRequestAccessor(mrv281_mica2_zc_req_t* reqs, size_t count,
+                         mrv281_mica2_batch_stats_t* st)
+      : reqs_(reqs), count_(count), st_(st) {}
+
+  bool prepare(size_t index) { return index < count_; }
+
+  ::mica::processor::Operation get_operation(size_t index) {
+    return reqs_[index].op == MRV281_MICA_OP_GET
+               ? ::mica::processor::Operation::kGet
+               : ::mica::processor::Operation::kSet;
+  }
+
+  uint64_t get_key_hash(size_t index) { return reqs_[index].key_hash; }
+
+  const char* get_key(size_t index) {
+    return reinterpret_cast<const char*>(reqs_[index].key);
+  }
+
+  size_t get_key_length(size_t index) { return reqs_[index].key_len; }
+
+  const char* get_value(size_t index) {
+    return reinterpret_cast<const char*>(reqs_[index].val);
+  }
+
+  size_t get_value_length(size_t index) { return reqs_[index].val_len; }
+
+  char* get_out_value(size_t index) {
+    return reinterpret_cast<char*>(reqs_[index].out_val);
+  }
+
+  size_t get_out_value_length(size_t index) {
+    return reqs_[index].out_cap;
+  }
+
+  void set_out_value_length(size_t index, size_t len) {
+    reqs_[index].val_len = static_cast<uint8_t>(len);
+  }
+
+  void set_result(size_t index, ::mica::table::Result result) {
+    reqs_[index].result = static_cast<uint8_t>(result);
+    if (st_ != nullptr) {
+      if (result == ::mica::table::Result::kRejected) {
+        st_->rejected++;
+      } else if (reqs_[index].op == MRV281_MICA_OP_GET) {
+        if (result == ::mica::table::Result::kSuccess) {
+          st_->get_hits++;
+        } else {
+          st_->get_misses++;
+        }
+      } else {
+        if (result == ::mica::table::Result::kSuccess) {
+          st_->set_ok++;
+        } else {
+          st_->set_err++;
+        }
+      }
+    }
+  }
+
+  void retire(size_t index) { (void)index; }
+
+ private:
+  mrv281_mica2_zc_req_t* reqs_;
+  size_t count_;
+  mrv281_mica2_batch_stats_t* st_;
+};
 }  // namespace
 
 struct mrv281_mica2_ctx {
@@ -495,6 +563,15 @@ void mrv281_mica2_process_batch(
     mrv281_mica2_batch_stats_t* st) {
   if (n_reqs == 0) return;
   BatchRequestAccessor ra(reqs, n_reqs, st);
+  ctx->proc->process(ra);
+}
+void mrv281_mica2_process_batch_zc(
+    mrv281_mica2_ctx_t* ctx,
+    mrv281_mica2_zc_req_t* reqs,
+    size_t n_reqs,
+    mrv281_mica2_batch_stats_t* st) {
+  if (n_reqs == 0) return;
+  ZcBatchRequestAccessor ra(reqs, n_reqs, st);
   ctx->proc->process(ra);
 }
 

@@ -87,6 +87,27 @@ void mrv281_mica2_process_batch(
     size_t n_reqs,
     mrv281_mica2_batch_stats_t* st);
 
+/* Zero-copy batch request descriptor (MRV-291): points directly to 8-byte-aligned
+ * key/in_val bytes in RX ring (or mbuf) and writes GET values directly into the
+ * 8-byte-aligned TX staging buffer (Aligned64/Aligned128 or mbuf). */
+typedef struct {
+    uint8_t op;          /* MRV281_MICA_OP_GET or MRV281_MICA_OP_SET */
+    uint8_t result;      /* out: ::mica::table::Result */
+    uint8_t key_len;     /* in: 8 (tiny) or 16 (small) */
+    uint8_t val_len;     /* in (SET): 8 or 64; out (GET): actual val len */
+    uint32_t out_cap;    /* in: capacity of out_val buffer (>= 8 or 64) */
+    uint64_t key_hash;   /* in: CityHash64(key, key_len) */
+    const uint8_t* key;  /* in: 8-byte aligned key bytes */
+    const uint8_t* val;  /* in (SET): 8-byte aligned value bytes */
+    uint8_t* out_val;    /* out (GET): 8-byte aligned output value buffer */
+} mrv281_mica2_zc_req_t;
+
+/* Execute a zero-copy batch through UNMODIFIED UPSTREAM Partitions::process(ra). */
+void mrv281_mica2_process_batch_zc(
+    mrv281_mica2_ctx_t* ctx,
+    mrv281_mica2_zc_req_t* reqs,
+    size_t n_reqs,
+    mrv281_mica2_batch_stats_t* st);
 /* Memory and hugepage reporting for telemetry / audit. */
 uint64_t mrv281_mica2_mem_bytes(const mrv281_mica2_ctx_t* ctx);
 int mrv281_mica2_used_hugetlb(const mrv281_mica2_ctx_t* ctx);
