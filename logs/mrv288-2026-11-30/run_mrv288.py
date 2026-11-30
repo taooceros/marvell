@@ -127,7 +127,7 @@ def ssh_card(script, check=True, timeout=60):
 class MercAgent:
     def __init__(self):
         self.p = subprocess.Popen(
-            MERC_SSH + ["python3", "-u", "-c", MERC_AGENT],
+            MERC_SSH + [f"python3 -u -c {shlex.quote(MERC_AGENT)}"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,

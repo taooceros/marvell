@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 370" width="900" height="370" font-family="DejaVu Sans, Droid Sans Fallback, sans-serif">
+  <defs>
+    <marker id="arr-gray" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#555555"/>
+    </marker>
+    <marker id="arr-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#1b7837"/>
+    </marker>
+  </defs>
+
+  <rect width="900" height="370" fill="#ffffff"/>
+
+  <!-- ================= TOP ROW: PER-SLOT WB LDXR+WFE (STILL HITS WALL) ================= -->
+  <rect x="20" y="18" width="860" height="154" rx="10" fill="#f7f7f8" stroke="#d0d4da" stroke-width="1.3"/>
+  <text x="38" y="44" font-size="14.5" font-weight="700" fill="#333333">① 逐槽 Normal-WB LDXR + WFE</text>
+
+  <rect x="38" y="62" width="152" height="90" rx="8" fill="#ffffff" stroke="#888888" stroke-width="1.2"/>
+  <text x="114" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#222">Host x86</text>
+  <text x="114" y="112" text-anchor="middle" font-size="11.5" fill="#555">MOVDIR64B</text>
+  <text x="114" y="135" text-anchor="middle" font-size="12" font-weight="700" fill="#333">CHA 127.7</text>
+
+  <rect x="266" y="62" width="204" height="90" rx="8" fill="#ffffff" stroke="#555555" stroke-width="1.5"/>
+  <text x="368" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#222">BAR4 Normal-WB</text>
+  <rect x="284" y="102" width="168" height="34" rx="5" fill="#eceef1" stroke="#666666" stroke-width="1.1"/>
+  <text x="368" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#333">slot[i]（已入 L1D）</text>
+
+  <rect x="548" y="62" width="176" height="90" rx="8" fill="#ffffff" stroke="#888888" stroke-width="1.2"/>
+  <text x="636" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#222">CN106 ARM 核</text>
+  <text x="636" y="112" text-anchor="middle" font-size="11.5" fill="#555">LDAXR [slot[i]] + WFE</text>
+  <text x="636" y="135" text-anchor="middle" font-size="11.5" fill="#444">EXL 4.78 · l2i 1.75</text>
+
+  <rect x="748" y="62" width="114" height="90" rx="8" fill="#4b5563"/>
+  <text x="805" y="101" text-anchor="middle" font-size="24" font-weight="700" fill="#ffffff">12.1M</text>
+  <text x="805" y="124" text-anchor="middle" font-size="11" fill="#e5e7eb">mf4c W=512</text>
+  <text x="805" y="141" text-anchor="middle" font-size="10.5" fill="#d1d5db">ldr 13.4M</text>
+
+  <line x1="190" y1="94" x2="262" y2="94" stroke="#555555" stroke-width="2.0" marker-end="url(#arr-gray)"/>
+  <text x="226" y="86" text-anchor="middle" font-size="10.5" fill="#444">写前沿</text>
+
+  <line x1="548" y1="126" x2="474" y2="126" stroke="#555555" stroke-width="1.7" marker-end="url(#arr-gray)"/>
+  <text x="511" y="142" text-anchor="middle" font-size="10.5" fill="#555">提前拉行</text>
+
+  <line x1="470" y1="92" x2="544" y2="92" stroke="#333333" stroke-width="2.0" stroke-dasharray="5,3" marker-end="url(#arr-gray)"/>
+  <text x="507" y="83" text-anchor="middle" font-size="10.5" font-weight="700" fill="#333">同步反向监听</text>
+
+  <!-- ================= BOTTOM ROW: BATCHED PROD_IDX WB LDXR+WFE (BREAKS WALL) ================= -->
+  <rect x="20" y="190" width="860" height="162" rx="10" fill="#f2faf4" stroke="#9fd3ae" stroke-width="1.4"/>
+  <text x="38" y="216" font-size="14.5" font-weight="700" fill="#1b7837">② 批量 prod_idx + Normal-WB LDXR + WFE</text>
+
+  <rect x="38" y="234" width="152" height="98" rx="8" fill="#ffffff" stroke="#1b7837" stroke-width="1.3"/>
+  <text x="114" y="260" text-anchor="middle" font-size="13" font-weight="700" fill="#222">Host x86</text>
+  <text x="114" y="280" text-anchor="middle" font-size="11" fill="#444">B× MOVDIR64B</text>
+  <text x="114" y="298" text-anchor="middle" font-size="11" fill="#444">+ SFENCE + prod_idx</text>
+  <text x="114" y="320" text-anchor="middle" font-size="12" font-weight="700" fill="#1b7837">CHA 8.3</text>
+
+  <rect x="266" y="234" width="204" height="44" rx="7" fill="#ffffff" stroke="#1b7837" stroke-width="1.5"/>
+  <text x="368" y="253" text-anchor="middle" font-size="12" font-weight="700" fill="#1b7837">数据环 slot[0..B-1]</text>
+  <text x="368" y="270" text-anchor="middle" font-size="10.5" fill="#444">写完才读</text>
+
+  <rect x="266" y="288" width="204" height="44" rx="7" fill="#e5f5ea" stroke="#1b7837" stroke-width="1.5"/>
+  <text x="368" y="307" text-anchor="middle" font-size="12" font-weight="700" fill="#1b7837">ProdIdxCell (64 B)</text>
+  <text x="368" y="324" text-anchor="middle" font-size="10.5" fill="#1b7837">唯一 WFE 监测行</text>
+
+  <rect x="548" y="234" width="176" height="98" rx="8" fill="#ffffff" stroke="#1b7837" stroke-width="1.3"/>
+  <text x="636" y="260" text-anchor="middle" font-size="13" font-weight="700" fill="#222">CN106 ARM 核</text>
+  <text x="636" y="281" text-anchor="middle" font-size="11.5" fill="#333">仅睡 prod_idx</text>
+  <text x="636" y="300" text-anchor="middle" font-size="11.5" fill="#1b7837">醒来连吃 B 槽</text>
+  <text x="636" y="321" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1b7837">1.09 GHz · 57 cyc</text>
+
+  <rect x="748" y="234" width="114" height="98" rx="8" fill="#1b7837"/>
+  <text x="805" y="274" text-anchor="middle" font-size="24" font-weight="700" fill="#ffffff">77.6M</text>
+  <text x="805" y="297" text-anchor="middle" font-size="11" fill="#e5f5ea">5.8× (mf4c)</text>
+  <text x="805" y="317" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ffffff">单核 97.8M</text>
+
+  <line x1="190" y1="256" x2="262" y2="256" stroke="#1b7837" stroke-width="2.0" marker-end="url(#arr-accent)"/>
+  <line x1="190" y1="310" x2="262" y2="310" stroke="#1b7837" stroke-width="2.0" marker-end="url(#arr-accent)"/>
+
+  <line x1="470" y1="256" x2="544" y2="256" stroke="#1b7837" stroke-width="2.0" marker-end="url(#arr-accent)"/>
+  <text x="507" y="248" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1b7837">无竞争直读</text>
+
+  <line x1="470" y1="310" x2="544" y2="310" stroke="#1b7837" stroke-width="2.0" stroke-dasharray="5,3" marker-end="url(#arr-accent)"/>
+  <text x="507" y="326" text-anchor="middle" font-size="10.5" fill="#1b7837">1次/B包唤醒</text>
+</svg>

@@ -443,6 +443,7 @@ mod imp {
         let ooo = 0u64;
         let mut next_flow = 0usize;
         let mut rr_worker = 0usize;
+        let mut blocked_on_credit = false;
 
         let pace_ticks_per_pkt = if args.pace_mpps > 0.0 {
             tsc_hz / (args.pace_mpps * 1e6)
@@ -546,7 +547,8 @@ mod imp {
                     }
                 }
                 WorkMode::Oneway => {
-                    if sent_total.saturating_sub(done_total) >= (max_win >> 1)
+                    if blocked_on_credit
+                        || sent_total.saturating_sub(done_total) >= (max_win >> 1)
                         || (sent_total & 63) == 0
                     {
                         let cr = read_credits(mz_va, nb_workers);
@@ -558,6 +560,7 @@ mod imp {
                             sum += ring_done[w];
                         }
                         done_total = sum;
+                        blocked_on_credit = false;
                     }
                 }
             }
@@ -565,6 +568,7 @@ mod imp {
             // 2. Issue new requests up to concurrency window `max_win`
             let inflight = sent_total.saturating_sub(done_total);
             if inflight >= max_win {
+                blocked_on_credit = true;
                 continue;
             }
             if pace_ticks_per_pkt > 0.0 {
@@ -630,6 +634,8 @@ mod imp {
                     let prod_dst = unsafe { bar_va.add(PROD_IDX_OFFSET + w * PROD_IDX_STRIDE) };
                     unsafe { movdir64b(prod_dst, &prod) };
                     prod_writes += 1;
+                } else {
+                    blocked_on_credit = true;
                 }
             } else {
                 // Parts 1 & 2: Per-slot zero-SFENCE MOVDIR64B (exact MRV-275 baseline!)
@@ -645,6 +651,7 @@ mod imp {
                             let f = next_flow as u16;
                             let w_idx = (f as usize) & 3;
                             if ring_seq[w_idx].saturating_sub(ring_done[w_idx]) >= per_ring_win {
+                                blocked_on_credit = true;
                                 break;
                             }
                             next_flow = (next_flow + 1) % eff_flows;
