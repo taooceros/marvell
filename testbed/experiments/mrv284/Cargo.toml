@@ -1,0 +1,17 @@
+[package]
+name = "mrv284"
+description = "MRV-284: Single-Host-Core 85+ Mpps Stateful Maglev L4 LB (Zero-Copy In-Place rx_zone, Monomorphized Loop, 2x Interleaved jhash + Pipelined MOVDIR64B)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv279 = { path = "../mrv279" }
+mrv282 = { path = "../mrv282" }
