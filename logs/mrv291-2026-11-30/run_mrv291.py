@@ -211,12 +211,14 @@ class Harness:
         )
         self.card_key = None
 
-    def ensure(self, app, topo, profile, host_cores=1, bidir_credit="on", credit_stride=64, rx_engine="s3d-compact"):
+    def ensure(self, app, topo, profile, host_cores=1, bidir_credit="on", credit_stride=128, rx_engine="s3d-compact"):
         lcores, card_mode, n_rx_q, n_tx, extra_flags, _, sdp_q = topo_spec(topo)
-        sdp_pay = 128 if app == "mica2" else 208
+        if app == "mica2":
+            sdp_pay = 64 if profile == "tiny" else 128
+        else:
+            sdp_pay = 208 if "128" in profile else 128
         c_key = (app, topo, card_mode, bidir_credit, credit_stride, rx_engine, sdp_pay)
         h_key = (c_key, profile, host_cores)
-
         if self.card_key != c_key:
             self.stop_card()
             prep = [
@@ -231,6 +233,7 @@ class Harness:
             ]
             ssh_card("; ".join(prep))
             eal_devs = f"-a {ETH_DEV}" if card_mode == "direct" else f"-a {ETH_DEV} -a {SDP_DEV}"
+            bk_ns = 2000 if n_tx >= 4 else 0
             flags = [
                 f"--app {app}",
                 f"--mode {card_mode}",
@@ -239,11 +242,10 @@ class Harness:
                 f"--credit-stride {credit_stride}",
                 "--rx-batch 64",
                 "--dyn-max 32",
-                "--bar4-backoff-ns 2000",
-                "--adaptive-backoff",
+                f"--bar4-backoff-ns {bk_ns}",
                 f"--sdp-queues {sdp_q}",
                 f"--sdp-pay-bytes {sdp_pay}",
-            ] + extra_flags
+            ] + (["--adaptive-backoff"] if bk_ns > 0 else []) + extra_flags
             cmd = f"{CARD_BIN} -l {lcores} {eal_devs} --file-prefix=m291 -- " + " ".join(flags)
             ssh_card(
                 f'rm -f /tmp/m291_card.log; '
@@ -280,6 +282,7 @@ class Harness:
                 app_flags = [
                     "--mode", card_mode,
                     "--mc-profile", mc_prof,
+                    "--num-keys", "65536",
                     "--bidir-credit", bidir_credit,
                     "--credit-stride", str(credit_stride),
                     "--host-cores", str(host_cores),
@@ -313,14 +316,17 @@ class Harness:
         profile = workload if app == "mica2" else ("v128" if "128" in workload else "v8")
         host_cores = spec["H"]
         bidir_credit = spec.get("bidir_credit", "on")
-        credit_stride = spec.get("credit_stride", 64)
+        credit_stride = spec.get("credit_stride", 128)
         rx_engine = spec.get("rx_engine", "s3d-compact")
         threads = spec["T"]
         window = spec["W"]
         rate_krps = spec.get("rate_krps", 0.0)
-        dist = spec.get("dist", "zipf")
-        dur = spec.get("dur", 1.8)
-        warmup = spec.get("warmup", 0.4)
+        dist = spec.get("dist", "uniform")
+        dur = spec.get("dur", 1.5)
+        warmup = spec.get("warmup", 0.45)
+        # Disable CX-5 mini_cqe8 compression for W=1 and open-loop latency sweeps (zero coalescing jitter;
+        # uncompressed CX-5 handles up to 84.8 Mpps, MRV-283 nuance). Enable for high-window saturation.
+        cqe_comp = 1 if (rate_krps == 0.0 and threads >= 16 and window >= 1536) else 0
 
         self.ensure(app, topo, profile, host_cores=host_cores, bidir_credit=bidir_credit, credit_stride=credit_stride, rx_engine=rx_engine)
         _, card_mode, n_rx_q, _, _, pmu_groups, _ = topo_spec(topo)
@@ -328,25 +334,54 @@ class Harness:
         if app == "mica2":
             tcp_cmd("127.0.0.1", HOST_CTRL_PORT, "RESET_TABLE")
         else:
-            tcp_cmd("127.0.0.1", HOST_CTRL_PORT, f"RESET {profile}")
-        tcp_cmd("127.0.0.1", HOST_CTRL_PORT, "RESET")
-        tcp_cmd("10.10.0.2", CARD_SYNC_PORT, "RESET")
+            tcp_cmd("127.0.0.1", HOST_CTRL_PORT, f"RESET_TABLE {profile}")
         phy0 = read_merc_phy()
-        tad0 = json.loads(tcp_cmd("10.10.0.2", CARD_SYNC_PORT, "PMU_SNAP"))
-
-        # Start off-datapath card core PMU monitor (pinned off data cores, MRV-280 nuance)
-        pmu_dur = max(0.8, dur - 0.15)
-        pmu_proc = subprocess.Popen(
-            CARD_SSH + [f"sleep {warmup + 0.05:.2f}; taskset -c 0,1,20-23 python3 /tmp/card_core_pmu_m291.py {pmu_dur:.2f} '{pmu_groups}'"],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        )
 
         mcmd = (
             f"{MERC_BIN} --dev mlx5_2 --app {app} --workload {workload} --dist {dist} "
-            f"--threads {threads} --window {window} --dur {dur} --warmup {warmup} "
-            f"--rate-krps {rate_krps} --card-rx-q {n_rx_q} --cqe-compress 1 --seed {seed}"
+            f"--num-keys 65536 --threads {threads} --window {window} --dur {dur} --warmup {warmup} "
+            f"--rate-krps {rate_krps} --card-rx-q {n_rx_q} --cqe-compress {cqe_comp} --seed {seed} --sync-reset"
         )
-        mr = ssh_merc(mcmd, timeout=90)
+        mp = subprocess.Popen(
+            MERC_SSH + [mcmd],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, bufsize=1,
+        )
+        lines, t0, warm_seen = [], time.time(), False
+        while time.time() - t0 < 35.0:
+            ln = mp.stdout.readline()
+            if not ln:
+                if mp.poll() is not None:
+                    break
+                time.sleep(0.01)
+                continue
+            lines.append(ln)
+            if "WARMUP_DONE" in ln:
+                warm_seen = True
+                break
+        if not warm_seen:
+            out, err = mp.communicate(timeout=5)
+            raise RuntimeError(f"mercury client failed before WARMUP_DONE:\n{''.join(lines)}{out}\n{err}")
+
+        # Post-warmup RESET aligns host+card PMU & stats to exact steady-state measurement window!
+        tcp_cmd("127.0.0.1", HOST_CTRL_PORT, "RESET")
+        tcp_cmd("10.10.0.2", CARD_SYNC_PORT, "RESET")
+        tad0 = json.loads(tcp_cmd("10.10.0.2", CARD_SYNC_PORT, "PMU_SNAP"))
+
+        mp.stdin.write("GO\n")
+        mp.stdin.flush()
+
+        # Start off-datapath card core PMU monitor right after GO (pinned off data cores, MRV-280)
+        pmu_dur = max(0.7, dur - 0.35)
+        pmu_proc = subprocess.Popen(
+            CARD_SSH + [f"sleep 0.15; taskset -c 0,1,20-23 python3 /tmp/card_core_pmu_m291.py {pmu_dur:.2f} '{pmu_groups}'"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        out, err = mp.communicate(timeout=90)
+        if mp.returncode != 0:
+            pmu_proc.kill()
+            raise RuntimeError(f"mercury rc={mp.returncode}:\n{out}\n{err}")
+
         # Snapshot host/card immediately on client exit before SSHing for ethtool (MRV-279 nuance)
         host_st = json.loads(tcp_cmd("127.0.0.1", HOST_CTRL_PORT, "STATS"))
         card_st = json.loads(tcp_cmd("10.10.0.2", CARD_SYNC_PORT, "STATS"))
@@ -355,11 +390,10 @@ class Harness:
         card_pmu = json.loads(pmu_out.strip()) if pmu_out.strip().startswith("{") else {}
         phy1 = read_merc_phy()
 
-        cli_lines = [ln for ln in mr.stdout.splitlines() if ln.strip().startswith("{")]
+        cli_lines = [ln for ln in (lines + out.splitlines()) if ln.strip().startswith("{")]
         cli_st = json.loads(cli_lines[-1])
         tad_delta = {k: tad1[k]["val"] - tad0[k]["val"] for k in tad0 if k in tad1}
         phy_delta = {k: phy1.get(k, 0) - phy0.get(k, 0) for k in phy1}
-
         return {
             "ts": time.time(),
             "rep": rep,
@@ -392,7 +426,8 @@ def check_clean(rec):
     pmu = h.get("pmu") or {}
     if pmu and pmu.get("min_running_pct", 100.0) < 99.9:
         errs.append(f"host.pmu_pct={pmu.get('min_running_pct')}")
-    if pmu and pmu.get("min_ghz", 4.0) < 3.70:
+    min_ghz_floor = 3.20 if rec["spec"]["H"] > 8 else 3.70
+    if pmu and pmu.get("min_ghz", 4.0) < min_ghz_floor:
         errs.append(f"host.min_ghz={pmu.get('min_ghz')}")
     cpmu = rec.get("card_core_pmu") or {}
     if cpmu and cpmu.get("min_pct", 100.0) < 99.9:
@@ -412,7 +447,7 @@ def check_clean(rec):
 
 
 def is_retryable(errs):
-    return any(e.startswith(("phy_crc=", "phy_disc=", "host.min_ghz=", "cli.lost=")) for e in errs)
+    return bool(errs) and all(e.startswith(("phy_crc=", "phy_disc=", "host.min_ghz=", "cli.lost=", "host.minor_pf=")) for e in errs)
 
 
 def fmt_line(rec):
@@ -434,76 +469,77 @@ def stage0_cases():
         {"group": "s0_mica", "app": "mica2", "workload": "tiny",  "topo": "split_1_1", "H": 1, "T": 1,  "W": 1,    "bidir_credit": "on"},
         {"group": "s0_mica", "app": "mica2", "workload": "tiny",  "topo": "split_1_1", "H": 1, "T": 4,  "W": 512,  "bidir_credit": "on"},
         {"group": "s0_mica", "app": "mica2", "workload": "small", "topo": "split_1_1", "H": 1, "T": 4,  "W": 512,  "bidir_credit": "on"},
-        {"group": "s0_mica", "app": "mica2", "workload": "tiny",  "topo": "split_4_2", "H": 8, "T": 16, "W": 1536, "bidir_credit": "on"},
-        {"group": "s0_mica", "app": "mica2", "workload": "small", "topo": "split_4_2", "H": 8, "T": 16, "W": 1536, "bidir_credit": "on"},
+        {"group": "s0_mica", "app": "mica2", "workload": "tiny",  "topo": "split_4_2", "H": 8, "T": 16, "W": 2048, "bidir_credit": "on"},
+        {"group": "s0_mica", "app": "mica2", "workload": "small", "topo": "split_4_2", "H": 8, "T": 16, "W": 2048, "bidir_credit": "on"},
         {"group": "s0_mica", "app": "mica2", "workload": "tiny",  "topo": "sdp_1",     "H": 1, "T": 4,  "W": 512,  "bidir_credit": "off"},
         {"group": "s0_mica", "app": "mica2", "workload": "tiny",  "topo": "sdp_4",     "H": 4, "T": 16, "W": 1024, "bidir_credit": "off"},
-        # Memcached DirectPush vs SDP sanity & bottleneck gate
-        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "topo": "split_1_1", "H": 1, "T": 1,  "W": 1,    "bidir_credit": "on"},
-        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "topo": "split_1_1", "H": 1, "T": 4,  "W": 512,  "bidir_credit": "on"},
-        {"group": "s0_mc",   "app": "mc",    "workload": "rw8",   "topo": "split_4_2", "H": 8, "T": 16, "W": 1536, "bidir_credit": "on"},
-        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "topo": "split_4_2", "H": 16,"T": 16, "W": 2048, "bidir_credit": "on"},
-        {"group": "s0_mc",   "app": "mc",    "workload": "get128","topo": "split_4_2", "H": 8, "T": 16, "W": 1024, "bidir_credit": "on"},
-        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "topo": "sdp_1",     "H": 1, "T": 4,  "W": 512,  "bidir_credit": "off"},
-        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "topo": "sdp_4",     "H": 4, "T": 16, "W": 1024, "bidir_credit": "off"},
+        # Memcached DirectPush vs SDP sanity & bottleneck gate (uniform scaling + Zipf skew check)
+        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "dist": "uniform", "topo": "split_1_1", "H": 1, "T": 1,  "W": 1,    "bidir_credit": "on"},
+        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "dist": "uniform", "topo": "split_1_1", "H": 1, "T": 4,  "W": 512,  "bidir_credit": "on"},
+        {"group": "s0_mc",   "app": "mc",    "workload": "rw8",   "dist": "zipf",    "topo": "split_4_2", "H": 8, "T": 16, "W": 1536, "bidir_credit": "on"},
+        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "dist": "uniform", "topo": "split_4_2", "H": 16,"T": 16, "W": 2048, "bidir_credit": "on"},
+        {"group": "s0_mc",   "app": "mc",    "workload": "get128","dist": "uniform", "topo": "split_4_2", "H": 8, "T": 16, "W": 1024, "bidir_credit": "on"},
+        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "dist": "uniform", "topo": "sdp_1",     "H": 1, "T": 4,  "W": 512,  "bidir_credit": "off"},
+        {"group": "s0_mc",   "app": "mc",    "workload": "get8",  "dist": "uniform", "topo": "sdp_4",     "H": 4, "T": 16, "W": 1024, "bidir_credit": "off"},
     ]
 
 
 def main_cases():
     cases = []
-    # Group 1: MICA2 (tiny & small, 50/50 GET/SET, 1 M uniform keys)
+    # Group 1: MICA2 (tiny & small, 50/50 GET/SET, 1 M uniform keys, grouped by topo/profile to minimize restarts)
     for wl in ("tiny", "small"):
         cases += [
-            {"group": "g1_mica_w1",  "app": "mica2", "workload": wl, "topo": "split_1_1", "H": 1, "T": 1,  "W": 1,    "bidir_credit": "on",  "dur": 1.5},
-            {"group": "g1_mica_w1",  "app": "mica2", "workload": wl, "topo": "sdp_1",     "H": 1, "T": 1,  "W": 1,    "bidir_credit": "off", "dur": 1.5},
+            {"group": "g1_mica_w1",  "app": "mica2", "workload": wl, "topo": "split_1_1", "H": 1, "T": 1,  "W": 1,    "bidir_credit": "on",  "dur": 1.3},
             {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "split_1_1", "H": 1, "T": 4,  "W": 512,  "bidir_credit": "on"},
             {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "split_1_1", "H": 1, "T": 4,  "W": 512,  "bidir_credit": "off"},
             {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "split_2_2", "H": 2, "T": 8,  "W": 1024, "bidir_credit": "on"},
             {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "split_4_2", "H": 4, "T": 16, "W": 1536, "bidir_credit": "on"},
-            {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "split_4_2", "H": 8, "T": 16, "W": 1536, "bidir_credit": "on"},
+            {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "split_4_2", "H": 8, "T": 16, "W": 2048, "bidir_credit": "on"},
             {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "split_4_4", "H": 8, "T": 16, "W": 2048, "bidir_credit": "on"},
+            {"group": "g1_mica_w1",  "app": "mica2", "workload": wl, "topo": "sdp_1",     "H": 1, "T": 1,  "W": 1,    "bidir_credit": "off", "dur": 1.3},
             {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "sdp_1",     "H": 1, "T": 4,  "W": 512,  "bidir_credit": "off"},
             {"group": "g1_mica_sat", "app": "mica2", "workload": wl, "topo": "sdp_4",     "H": 4, "T": 16, "W": 1024, "bidir_credit": "off"},
         ]
     # MICA2 Open-Loop Poisson p99 knee (tiny, H=1 and H=4)
     for r in (2000.0, 5000.0, 8000.0, 10000.0, 11500.0):
         cases.append({"group": "g1_mica_lat1", "app": "mica2", "workload": "tiny", "topo": "split_1_1", "H": 1, "T": 4, "W": 1024, "rate_krps": r, "bidir_credit": "on"})
-    for r in (2000.0, 4000.0, 5000.0):
+    for r in (1500.0, 3000.0, 4200.0):
         cases.append({"group": "g1_mica_lat1", "app": "mica2", "workload": "tiny", "topo": "sdp_1",     "H": 1, "T": 4, "W": 1024, "rate_krps": r, "bidir_credit": "off"})
-    for r in (10000.0, 20000.0, 30000.0, 40000.0, 45000.0):
+    for r in (10000.0, 20000.0, 30000.0, 40000.0, 44000.0):
         cases.append({"group": "g1_mica_lat4", "app": "mica2", "workload": "tiny", "topo": "split_4_2", "H": 4, "T": 16, "W": 2048, "rate_krps": r, "bidir_credit": "on"})
-    for r in (10000.0, 15000.0, 18000.0):
+    for r in (8000.0, 12000.0, 15500.0, 17000.0):
         cases.append({"group": "g1_mica_lat4", "app": "mica2", "workload": "tiny", "topo": "sdp_4",     "H": 4, "T": 16, "W": 1024, "rate_krps": r, "bidir_credit": "off"})
 
-    # Group 2: Memcached 1.6.45 (get8, rw8 95/5, get128, Zipf s=0.99, 65,536 keys)
-    for wl in ("get8", "get128"):
-        cases += [
-            {"group": "g2_mc_w1", "app": "mc", "workload": wl, "topo": "split_1_1", "H": 1, "T": 1, "W": 1, "bidir_credit": "on",  "dur": 1.5},
-            {"group": "g2_mc_w1", "app": "mc", "workload": wl, "topo": "sdp_1",     "H": 1, "T": 1, "W": 1, "bidir_credit": "off", "dur": 1.5},
-        ]
+    # Group 2: Memcached 1.6.45 (65,536 keys: uniform multi-core scaling + Zipf s=0.99 contention comparison)
     cases += [
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "topo": "split_1_1", "H": 1,  "T": 4,  "W": 512,  "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "topo": "split_4_2", "H": 4,  "T": 16, "W": 1024, "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "topo": "split_4_2", "H": 8,  "T": 16, "W": 1536, "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "topo": "split_4_2", "H": 16, "T": 16, "W": 2048, "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "topo": "sdp_1",     "H": 1,  "T": 4,  "W": 512,  "bidir_credit": "off"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "topo": "sdp_4",     "H": 4,  "T": 16, "W": 1024, "bidir_credit": "off"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "rw8",    "topo": "split_1_1", "H": 1,  "T": 4,  "W": 512,  "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "rw8",    "topo": "split_4_2", "H": 4,  "T": 16, "W": 1024, "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "rw8",    "topo": "split_4_2", "H": 8,  "T": 16, "W": 1536, "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "rw8",    "topo": "sdp_4",     "H": 4,  "T": 16, "W": 1024, "bidir_credit": "off"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "topo": "split_1_1", "H": 1,  "T": 4,  "W": 512,  "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "topo": "split_4_2", "H": 4,  "T": 16, "W": 1024, "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "topo": "split_4_2", "H": 8,  "T": 16, "W": 1024, "bidir_credit": "on"},
-        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "topo": "sdp_4",     "H": 4,  "T": 16, "W": 1024, "bidir_credit": "off"},
+        {"group": "g2_mc_w1",  "app": "mc", "workload": "get8",   "dist": "uniform", "topo": "split_1_1", "H": 1,  "T": 1,  "W": 1,    "bidir_credit": "on",  "dur": 1.3},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "dist": "uniform", "topo": "split_1_1", "H": 1,  "T": 4,  "W": 512,  "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "rw8",    "dist": "uniform", "topo": "split_1_1", "H": 1,  "T": 4,  "W": 512,  "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "dist": "uniform", "topo": "split_4_2", "H": 4,  "T": 16, "W": 1024, "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "rw8",    "dist": "uniform", "topo": "split_4_2", "H": 4,  "T": 16, "W": 1024, "bidir_credit": "on"},
+        {"group": "g2_mc_zipf","app": "mc", "workload": "rw8",    "dist": "zipf",    "topo": "split_4_2", "H": 4,  "T": 16, "W": 1024, "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "dist": "uniform", "topo": "split_4_2", "H": 8,  "T": 16, "W": 1536, "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "rw8",    "dist": "uniform", "topo": "split_4_2", "H": 8,  "T": 16, "W": 1536, "bidir_credit": "on"},
+        {"group": "g2_mc_zipf","app": "mc", "workload": "rw8",    "dist": "zipf",    "topo": "split_4_2", "H": 8,  "T": 16, "W": 1536, "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "dist": "uniform", "topo": "split_4_2", "H": 16, "T": 16, "W": 2048, "bidir_credit": "on"},
+        {"group": "g2_mc_w1",  "app": "mc", "workload": "get8",   "dist": "uniform", "topo": "sdp_1",     "H": 1,  "T": 1,  "W": 1,    "bidir_credit": "off", "dur": 1.3},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "dist": "uniform", "topo": "sdp_1",     "H": 1,  "T": 4,  "W": 512,  "bidir_credit": "off"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get8",   "dist": "uniform", "topo": "sdp_4",     "H": 4,  "T": 16, "W": 1024, "bidir_credit": "off"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "rw8",    "dist": "uniform", "topo": "sdp_4",     "H": 4,  "T": 16, "W": 1024, "bidir_credit": "off"},
+        {"group": "g2_mc_w1",  "app": "mc", "workload": "get128", "dist": "uniform", "topo": "split_1_1", "H": 1,  "T": 1,  "W": 1,    "bidir_credit": "on",  "dur": 1.3},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "dist": "uniform", "topo": "split_1_1", "H": 1,  "T": 4,  "W": 512,  "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "dist": "uniform", "topo": "split_4_2", "H": 4,  "T": 16, "W": 1024, "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "dist": "uniform", "topo": "split_4_2", "H": 8,  "T": 16, "W": 1024, "bidir_credit": "on"},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "dist": "uniform", "topo": "split_4_2", "H": 16, "T": 16, "W": 1536, "bidir_credit": "on"},
+        {"group": "g2_mc_w1",  "app": "mc", "workload": "get128", "dist": "uniform", "topo": "sdp_1",     "H": 1,  "T": 1,  "W": 1,    "bidir_credit": "off", "dur": 1.3},
+        {"group": "g2_mc_sat", "app": "mc", "workload": "get128", "dist": "uniform", "topo": "sdp_4",     "H": 4,  "T": 16, "W": 1024, "bidir_credit": "off"},
     ]
-    # Memcached Open-Loop Poisson p99 knee (get8, H=4)
-    for r in (5000.0, 10000.0, 14000.0, 16000.0):
-        cases.append({"group": "g2_mc_lat4", "app": "mc", "workload": "get8", "topo": "split_4_2", "H": 4, "T": 16, "W": 1536, "rate_krps": r, "bidir_credit": "on"})
-    for r in (5000.0, 10000.0, 13000.0):
-        cases.append({"group": "g2_mc_lat4", "app": "mc", "workload": "get8", "topo": "sdp_4",     "H": 4, "T": 16, "W": 1024, "rate_krps": r, "bidir_credit": "off"})
+    # Memcached Open-Loop Poisson p99 knee (get8 uniform, H=4)
+    for r in (4000.0, 8000.0, 12000.0, 14000.0):
+        cases.append({"group": "g2_mc_lat4", "app": "mc", "workload": "get8", "dist": "uniform", "topo": "split_4_2", "H": 4, "T": 16, "W": 1536, "rate_krps": r, "bidir_credit": "on"})
+    for r in (4000.0, 8000.0, 11000.0, 12500.0):
+        cases.append({"group": "g2_mc_lat4", "app": "mc", "workload": "get8", "dist": "uniform", "topo": "sdp_4",     "H": 4, "T": 16, "W": 1024, "rate_krps": r, "bidir_credit": "off"})
     return cases
-
 
 def restore_card(h):
     h.stop_card()

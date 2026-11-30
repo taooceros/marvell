@@ -45,6 +45,12 @@ pub const SRV_IP: [u8; 4] = [10, 10, 100, 2];
 pub const MICA_UDP_PORT: u16 = 11212;
 pub const MC_UDP_PORT: u16 = 11211;
 pub const PROBE_UDP_PORT: u16 = 11213;
+/// 8-byte probe magic at UDP payload `[0..8]` (`frame[42..50]`) carried on the actual
+/// `app_udp_port` so CN106 RSS 4-tuple `(src_ip, dst_ip, src_port, dst_port)` matches data frames!
+pub const PROBE_MAGIC: u64 = 0xFE29_10CA_FE29_10FE;
+/// Common client IPv4 address used by all client threads and probes so CN106 RSS depends
+/// solely on `(CLI_IP_COMMON, SRV_IP, src_port, app_udp_port)`.
+pub const CLI_IP_COMMON: [u8; 4] = [10, 10, 100, 10];
 pub const CLI_UDP_PORT_BASE: u16 = 20000;
 
 /// Deterministic reply `src_mac` for client thread `tid` (`0..15`), matching `mercury`'s
@@ -62,8 +68,8 @@ pub const fn cli_mac_for_tid(tid: u8) -> [u8; 6] {
 
 /// Deterministic client IPv4 address for thread `tid`.
 #[inline(always)]
-pub const fn cli_ip_for_tid(tid: u8) -> [u8; 4] {
-    [10, 10, 100, 10 + (tid & 0x0f)]
+pub const fn cli_ip_for_tid(_tid: u8) -> [u8; 4] {
+    CLI_IP_COMMON
 }
 
 /// Deterministic client UDP port for thread `tid`.

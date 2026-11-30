@@ -566,7 +566,7 @@ mod imp {
 
     #[inline(never)]
     fn prefault_stack() {
-        let mut buf = [0u8; 64 * 1024];
+        let mut buf = [0u8; 128 * 1024];
         for i in (0..buf.len()).step_by(4096) {
             unsafe { std::ptr::write_volatile(&mut buf[i], (i & 0xff) as u8) };
         }
@@ -900,8 +900,8 @@ mod imp {
                               pkeys: Arc<Vec<Vec<(u64, u64)>>>|
              -> HostStats {
                 unsafe { mrv281_mica2_bind_thread(worker_cpu as u16) };
+                prefault_stack();
                 if worker_idx > 0 {
-                    prefault_stack();
                     let t_warm = Instant::now();
                     let mut s_warm = worker_cpu as u64;
                     while t_warm.elapsed() < Duration::from_millis(1000) {
@@ -1140,15 +1140,16 @@ mod imp {
                         Mode::Direct => {
                             let mut n_batch = 0usize;
                             let mut t_busy0 = 0u64;
-                            let mut rx_cred_writes = 0u64;
+                            let mut pending_rx_cred_lanes = [0usize; MAX_LANES];
+                            let mut n_rx_cred = 0usize;
 
                             for &c in &my_rx_lanes {
                                 let cons = rx_cons[c];
                                 let prod = unsafe { load_prod_idx_m291(rx_zone_ptr, c) };
-                                let avail = prod.wrapping_sub(cons);
-                                if avail == 0 {
+                                if prod <= cons {
                                     continue;
                                 }
+                                let avail = prod - cons;
                                 let rem_cap = MAX_DRAIN - n_batch;
                                 if rem_cap == 0 {
                                     break;
@@ -1227,9 +1228,9 @@ mod imp {
                                 let new_cons = cons + (take as u64);
                                 rx_cons[c] = new_cons;
                                 if bidir_credit && credit_crossed_stride(new_cons, last_cons_rep[c], credit_stride) {
-                                    unsafe { report_rx_cons_bar4(bar_base, c, new_cons) };
                                     last_cons_rep[c] = new_cons;
-                                    rx_cred_writes += 1;
+                                    pending_rx_cred_lanes[n_rx_cred] = c;
+                                    n_rx_cred += 1;
                                 }
                             }
 
@@ -1324,6 +1325,11 @@ mod imp {
                                 for pi in 0..n_l1 {
                                     unsafe { movdir64b(l1_dst[pi], &*l1_ptr[pi]) };
                                 }
+                                for ci in 0..n_rx_cred {
+                                    let lane = pending_rx_cred_lanes[ci];
+                                    unsafe { report_rx_cons_bar4(bar_base, lane, rx_cons[lane]) };
+                                }
+                                let rx_cred_writes = n_rx_cred as u64;
                                 stats.host_rx_credit_writes += rx_cred_writes;
                                 stats.bar4_lines_written += rx_cred_writes;
                                 stats.busy_polls += 1;

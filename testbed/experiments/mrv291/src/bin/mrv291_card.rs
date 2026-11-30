@@ -57,7 +57,8 @@ mod imp {
         APP_MC, APP_MICA2, CTRL_APP_TYPE, CTRL_BAR4_SLOTS_CAP, CTRL_BIDIR_CREDIT,
         CTRL_CARD_RX_PROTO, CTRL_CREDIT_STRIDE, CTRL_RX_RING_SLOTS,
         CTRL_RX_SLOT_SHIFT, DEFAULT_CREDIT_STRIDE, MAX_LANES, MAX_PEERS, MAX_SZ_CLS, MC_REP_LENS,
-        MC_UDP_PORT, MICA_REP_LENS, MICA_UDP_PORT, MRV291_CARD_SYNC_ADDR, OP_NET, PROBE_UDP_PORT,
+        MC_UDP_PORT, MICA_REP_LENS, MICA_UDP_PORT, MRV291_CARD_SYNC_ADDR, OP_NET, PROBE_MAGIC,
+        PROBE_UDP_PORT,
         RAW_HDR_LEN, RX_PROTO_BATCH_PROD_RSS, bar4_rx_cons_offset, build_raw_reply_hdr42,
         cqe_line1_raw_len, credit_crossed_stride, credit_line_offset_m291, decode_raw_tail,
         effective_bar4_ring_slots, effective_rx_slots_m291, fc_safe_bar4_cons_sg2,
@@ -492,25 +493,28 @@ mod imp {
     fn handle_probe_frame<'p, 'e>(
         frame: &[u8],
         rx_lane: usize,
+        reply_src_port: u16,
         probe_pool: &Mempool<'e>,
         probe_txq: &Mutex<TxQueue<'p, 'e>>,
         cnt: &mut CoreSnapshot,
     ) {
-        if frame.len() < 60 {
+        if frame.len() < 66 {
             return;
         }
-        let rpc_seq = u64::from_le_bytes(frame[42..50].try_into().unwrap());
-        let cookie = u64::from_le_bytes(frame[50..58].try_into().unwrap());
-        if rpc_seq == 0 || cookie != probe_cookie(rpc_seq) {
+        let magic = u64::from_le_bytes(frame[42..50].try_into().unwrap());
+        let rpc_seq = u64::from_le_bytes(frame[50..58].try_into().unwrap());
+        let cookie = u64::from_le_bytes(frame[58..66].try_into().unwrap());
+        if magic != PROBE_MAGIC || rpc_seq == 0 || cookie != probe_cookie(rpc_seq) {
             cnt.bad_wire += 1;
             return;
         }
         let tid = frame[11] & 0x0f;
-        let mut pay = [0u8; 18];
-        pay[0..8].copy_from_slice(&rpc_seq.to_le_bytes());
-        pay[8..12].copy_from_slice(&(rx_lane as u32).to_le_bytes());
-        pay[12..16].copy_from_slice(&0x2910_cafeu32.to_le_bytes());
-        let hdr = build_raw_reply_hdr42(tid, PROBE_UDP_PORT, 18);
+        let mut pay = [0u8; 24];
+        pay[0..8].copy_from_slice(&PROBE_MAGIC.to_le_bytes());
+        pay[8..16].copy_from_slice(&rpc_seq.to_le_bytes());
+        pay[16..20].copy_from_slice(&(rx_lane as u32).to_le_bytes());
+        pay[20..24].copy_from_slice(&0x2910_cafeu32.to_le_bytes());
+        let hdr = build_raw_reply_hdr42(tid, reply_src_port, 24);
         if let Some(m) = alloc_raw_mbuf(probe_pool, &hdr, &pay) {
             let mut guard = probe_txq.lock().unwrap();
             let mut pb = Burst::<MAX_DRAIN>::new();
@@ -1536,7 +1540,12 @@ mod imp {
                                     let frame = unsafe { std::slice::from_raw_parts(ptr, plen) };
                                     if frame[12] == 0x08 && frame[13] == 0x00 && frame[23] == 17 {
                                         let dport = u16::from_be_bytes([frame[36], frame[37]]);
-                                        if dport == app_udp_port && plen >= RAW_HDR_LEN + 24 {
+                                        if (dport == app_udp_port || dport == PROBE_UDP_PORT)
+                                            && plen >= 66
+                                            && u64::from_le_bytes(frame[42..50].try_into().unwrap()) == PROBE_MAGIC
+                                        {
+                                            handle_probe_frame(frame, rx_lane, dport, probe_pool_ref, probe_txq_ref, &mut cnt);
+                                        } else if dport == app_udp_port && plen >= RAW_HDR_LEN + 24 {
                                             if do_wc {
                                                 match app_arg {
                                                     AppArg::Mica2 => {
@@ -1546,12 +1555,17 @@ mod imp {
                                                         if pay_len >= 32 {
                                                             let key_hash = u64::from_le_bytes(frame[56..64].try_into().unwrap());
                                                             let pid = partition_id_for_hash(key_hash);
+                                                            if n_rx_q > 1 && (pid % n_rx_q) != rx_lane {
+                                                                // Strict SPSC safety guard: refuse cross-core lane race!
+                                                                cnt.bad_wire += 1;
+                                                                freer.push(batch_w9[i] - data_off);
+                                                                continue;
+                                                            }
                                                             let h_lane = if n_rx_lanes == n_rx_q {
                                                                 rx_lane
                                                             } else {
                                                                 pid % n_rx_lanes
                                                             };
-                                                            // Direction B credit gate
                                                             let mut can_write = true;
                                                             if bidir_credit {
                                                                 let prod = rx_seqs[h_lane] - 1;
@@ -1652,8 +1666,6 @@ mod imp {
                                                     }
                                                 }
                                             }
-                                        } else if dport == PROBE_UDP_PORT {
-                                            handle_probe_frame(frame, rx_lane, probe_pool_ref, probe_txq_ref, &mut cnt);
                                         }
                                     }
                                     freer.push(batch_w9[i] - data_off);
@@ -2011,8 +2023,11 @@ mod imp {
                                         continue;
                                     }
                                     let dport = u16::from_be_bytes([frame[36], frame[37]]);
-                                    if dport == PROBE_UDP_PORT {
-                                        handle_probe_frame(frame, c_id, probe_pool_ref, probe_txq_ref, &mut cnt);
+                                    if (dport == app_udp_port || dport == PROBE_UDP_PORT)
+                                        && frame.len() >= 66
+                                        && u64::from_le_bytes(frame[42..50].try_into().unwrap()) == PROBE_MAGIC
+                                    {
+                                        handle_probe_frame(frame, c_id, dport, probe_pool_ref, probe_txq_ref, &mut cnt);
                                         continue;
                                     }
                                     if dport != app_udp_port {

@@ -41,7 +41,7 @@ mod imp {
         SDP_HDR_LEN, SDP_MBUF_BUF_SIZE, SDP_MTU, SDP_UDP_DST_PORT,
     };
     use mrv206::{
-        MC_CMD_GET, MC_CMD_SET, MC_NUM_KEYS, MC_STATUS_ENOENT, MC_STATUS_OK, build_mc_set_udp,
+        MC_CMD_GET, MC_CMD_SET, MC_STATUS_ENOENT, MC_STATUS_OK, build_mc_set_udp,
     };
     use mrv279::zc::{CTRL_HOST_BAR4_LANES, CTRL_HOST_RX_LANES, CTRL_ZC_LINES};
     use mrv291::{
@@ -156,7 +156,7 @@ mod imp {
         rx_ring_slots: usize,
         #[arg(long, default_value_t = 0)]
         bar4_slots_cap: usize,
-        #[arg(long, default_value_t = MC_NUM_KEYS)]
+        #[arg(long, default_value_t = 65_536)]
         num_keys: usize,
         #[arg(long, default_value_t = 256)]
         mc_mem_mb: usize,
@@ -621,7 +621,7 @@ mod imp {
 
     #[inline(never)]
     fn prefault_stack() {
-        let mut buf = [0u8; 64 * 1024];
+        let mut buf = [0u8; 128 * 1024];
         for i in (0..buf.len()).step_by(4096) {
             unsafe { std::ptr::write_volatile(&mut buf[i], (i & 0xff) as u8) };
         }
@@ -682,11 +682,33 @@ mod imp {
             return Err(format!("mrv206_mc_init_mt failed rc={mc_rc}").into());
         }
         let mc_ver = unsafe { CStr::from_ptr(mrv206_mc_version()).to_string_lossy().into_owned() };
-        // Pre-warm slab classes for BOTH v8 and v128 then leave active profile populated
-        for p in [McProfile::V128, McProfile::V8, args.mc_profile] {
+        // Pre-warm slab classes, replacement pages, tick clock, and all worker tids BEFORE mlockall!
+        for p in [McProfile::V128, McProfile::V128, McProfile::V8, McProfile::V8, args.mc_profile] {
             populate_memcached(p, args.num_keys)?;
         }
-
+        unsafe { mrv206_mc_tick_clock() };
+        {
+            let mut warm_req = [0u8; 64];
+            let mut warm_rep = McReply::default();
+            let mut kbuf = [0u8; 16];
+            kbuf.copy_from_slice(b"k000000000000000");
+            warm_req[4..6].copy_from_slice(&1u16.to_be_bytes());
+            warm_req[8] = 0x80;
+            warm_req[9] = MC_CMD_GET;
+            warm_req[10..12].copy_from_slice(&16u16.to_be_bytes());
+            warm_req[16..20].copy_from_slice(&16u32.to_be_bytes());
+            warm_req[32..48].copy_from_slice(&kbuf);
+            for tid in 0..host_cores {
+                let _ = unsafe { mrv206_mc_exec_tid(tid as i32, warm_req.as_ptr(), 48, &mut warm_rep) };
+                unsafe { mrv206_mc_release_tid(tid as i32) };
+            }
+        }
+        std::thread::sleep(Duration::from_millis(if host_cores == 1 { 1100 } else { 80 }));
+        unsafe { mrv206_mc_tick_clock() };
+        if host_cores == 1 {
+            std::thread::sleep(Duration::from_millis(120));
+            unsafe { mrv206_mc_tick_clock() };
+        }
         let rx_desc = if args.mode == Mode::Sdp { args.sdp_rx_desc } else { 2048 };
         let tx_desc = if args.mode == Mode::Sdp { args.sdp_tx_desc } else { 2048 };
         let rx_pool_sz: u32 = if args.mode == Mode::Sdp {
@@ -831,12 +853,16 @@ mod imp {
                                 match cmd {
                                     "PING" => reply_buf.push_str("{\"ok\":true}"),
                                     "RESET" => {
+                                        let ok = coord_srv.call(1, None).is_some();
+                                        reply_buf.push_str(if ok { "{\"ok\":true}" } else { "{\"ok\":false}" });
+                                    }
+                                    "RESET_TABLE" => {
                                         let prof = match arg1 {
                                             Some("v8") => Some(McProfile::V8),
                                             Some("v128") => Some(McProfile::V128),
                                             _ => None,
                                         };
-                                        let ok = coord_srv.call(1, prof).is_some();
+                                        let ok = coord_srv.call(4, prof).is_some();
                                         reply_buf.push_str(if ok { "{\"ok\":true}" } else { "{\"ok\":false}" });
                                     }
                                     "STATS" => match coord_srv.call(2, None) {
@@ -864,11 +890,13 @@ mod imp {
             });
 
             if let Some(p) = host_pmu.as_ref() {
-                let s0 = p.snapshot();
-                let s1 = p.snapshot();
-                let mut warm = HostStats::default();
-                warm.pmu_json = format_host_pmu(p, &s0, &s1, 0.001, 1);
-                std::hint::black_box(warm.to_json(tsc_hz, host_cores, &mc_ver));
+                for _ in 0..4 {
+                    let s0 = p.snapshot();
+                    let s1 = p.snapshot();
+                    let mut warm = HostStats::default();
+                    warm.pmu_json = format_host_pmu(p, &s0, &s1, 0.001, 1);
+                    std::hint::black_box(warm.to_json(tsc_hz, host_cores, &mc_ver));
+                }
             }
 
             println!(
@@ -893,9 +921,9 @@ mod imp {
                               tx_end: usize,
                               mut my_qps: Vec<dpdk::QueuePair<'_, '_>>|
              -> HostStats {
+                prefault_stack();
                 if worker_idx > 0 {
                     pin_thread(worker_cpu);
-                    prefault_stack();
                     let t_warm = Instant::now();
                     let mut s_warm = worker_cpu as u64;
                     while t_warm.elapsed() < Duration::from_millis(1000) {
@@ -952,6 +980,8 @@ mod imp {
                                 stats.reset(now);
                                 pmu_t0 = Instant::now();
                                 flt_base = PageFaults::snapshot().unwrap_or_default();
+                            } else if cmd == 4 {
+                                // Table repopulation runs on worker 0 below after all workers sync
                             } else {
                                 stats.dt_s = now.saturating_sub(stats.t_reset_tsc) as f64 / tsc_hz;
                                 if worker_idx == 0 {
@@ -963,7 +993,7 @@ mod imp {
                             }
                             handled_gen = g;
                             if worker_idx > 0 {
-                                if cmd != 1 {
+                                if cmd != 1 && cmd != 4 {
                                     coord.worker_snaps.lock().unwrap().push(stats.clone());
                                 }
                                 coord.worker_done.fetch_add(1, Ordering::Release);
@@ -974,12 +1004,13 @@ mod imp {
                                 while coord.worker_done.load(Ordering::Acquire) < host_cores - 1 {
                                     std::hint::spin_loop();
                                 }
-                                if cmd == 1 {
+                                if cmd == 4 {
                                     if let Some(prof) = coord.reset_prof.lock().unwrap().take() {
                                         let _ = populate_memcached(prof, args.num_keys);
-                                    } else {
-                                        unsafe { mrv206_mc_reset_stats() };
                                     }
+                                } else if cmd == 1 {
+                                    unsafe { mrv206_mc_reset_stats() };
+                                    flt_base = PageFaults::snapshot().unwrap_or_default();
                                     pmu_s0 = host_pmu.as_ref().map(|p| p.snapshot());
                                 } else {
                                     let wall_s = pmu_t0.elapsed().as_secs_f64();
@@ -1095,15 +1126,16 @@ mod imp {
                             let mut n_pre = 0usize;
                             let mut n_tail = 0usize;
                             let mut t_busy0 = 0u64;
-                            let mut rx_cred_writes = 0u64;
+                            let mut pending_rx_cred_lanes = [0usize; MAX_LANES];
+                            let mut n_rx_cred = 0usize;
 
                             for &c in &my_rx_lanes {
                                 let cons = rx_cons[c];
                                 let prod = unsafe { load_prod_idx_m291(rx_zone_ptr, c) };
-                                let avail = prod.wrapping_sub(cons);
-                                if avail == 0 {
+                                if prod <= cons {
                                     continue;
                                 }
+                                let avail = prod - cons;
                                 let rem_cap = MAX_DRAIN - n_batch;
                                 if rem_cap == 0 {
                                     break;
@@ -1221,9 +1253,9 @@ mod imp {
                                 let new_cons = cons + (take as u64);
                                 rx_cons[c] = new_cons;
                                 if bidir_credit && credit_crossed_stride(new_cons, last_cons_rep[c], credit_stride) {
-                                    unsafe { report_rx_cons_bar4(bar_base, c, new_cons) };
                                     last_cons_rep[c] = new_cons;
-                                    rx_cred_writes += 1;
+                                    pending_rx_cred_lanes[n_rx_cred] = c;
+                                    n_rx_cred += 1;
                                 }
                             }
 
@@ -1239,6 +1271,11 @@ mod imp {
                                 for pi in 0..n_tail {
                                     unsafe { movdir64b(tail_dst[pi], &*tail_ptr[pi]) };
                                 }
+                                for ci in 0..n_rx_cred {
+                                    let lane = pending_rx_cred_lanes[ci];
+                                    unsafe { report_rx_cons_bar4(bar_base, lane, rx_cons[lane]) };
+                                }
+                                let rx_cred_writes = n_rx_cred as u64;
                                 stats.host_rx_credit_writes += rx_cred_writes;
                                 stats.bar4_lines_written += rx_cred_writes;
                                 stats.busy_polls += 1;

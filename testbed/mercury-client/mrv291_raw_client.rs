@@ -24,7 +24,8 @@ const SRV_MAC: [u8; 6] = [0x02, 0x91, 0x53, 0x00, 0x00, 0x01];
 const SRV_IP: [u8; 4] = [10, 10, 100, 2];
 const MICA_UDP_PORT: u16 = 11212;
 const MC_UDP_PORT: u16 = 11211;
-const PROBE_UDP_PORT: u16 = 11213;
+const PROBE_MAGIC: u64 = 0xFE29_10CA_FE29_10FE;
+const CLI_IP_COMMON: [u8; 4] = [10, 10, 100, 10];
 const CLI_UDP_PORT_BASE: u16 = 20000;
 
 const OP_NET: u8 = 3;
@@ -124,8 +125,8 @@ const fn cli_mac_for_tid(tid: u8) -> [u8; 6] {
     [0x02, 0x91, 0x00, 0x00, 0x00, tid & 0x0f]
 }
 #[inline(always)]
-const fn cli_ip_for_tid(tid: u8) -> [u8; 4] {
-    [10, 10, 100, 10 + (tid & 0x0f)]
+const fn cli_ip_for_tid(_tid: u8) -> [u8; 4] {
+    CLI_IP_COMMON
 }
 #[inline(always)]
 const fn probe_cookie(rpc_seq: u64) -> u64 {
@@ -323,13 +324,16 @@ fn fill_mc_value(key: u64, ver: u64, dst: &mut [u8]) {
     let n_words = n / 8;
     dst[0..8].copy_from_slice(&key.to_le_bytes());
     dst[8..16].copy_from_slice(&ver.to_le_bytes());
-    let mut csum = key ^ ver.rotate_left(17) ^ (n as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    for w in 2..(n_words - 1) {
-        let val = mc_val_word(key, ver, w);
-        dst[w * 8..(w + 1) * 8].copy_from_slice(&val.to_le_bytes());
-        csum ^= val.rotate_left(((w * 7) & 63) as u32);
+    let mut acc = splitmix64(key ^ ver.rotate_left(17) ^ (n as u64).rotate_left(33));
+    for wi in 2..(n_words - 1) {
+        let w = mc_val_word(key, ver, wi);
+        dst[wi * 8..(wi + 1) * 8].copy_from_slice(&w.to_le_bytes());
+        acc = acc.rotate_left(7).wrapping_add(w ^ 0x517c_c1b7_2722_0a95);
     }
-    dst[(n_words - 1) * 8..n_words * 8].copy_from_slice(&csum.to_le_bytes());
+    if n_words >= 3 {
+        let last = (n_words - 1) * 8;
+        dst[last..last + 8].copy_from_slice(&acc.to_le_bytes());
+    }
 }
 #[inline(always)]
 fn verify_mc_value(key: u64, val: &[u8]) -> bool {
@@ -349,16 +353,16 @@ fn verify_mc_value(key: u64, val: &[u8]) -> bool {
         return false;
     }
     let n_words = n / 8;
-    let mut csum = k ^ ver.rotate_left(17) ^ (n as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    for w in 2..(n_words - 1) {
-        let got = u64::from_le_bytes(val[w * 8..(w + 1) * 8].try_into().unwrap());
-        if got != mc_val_word(k, ver, w) {
+    let mut acc = splitmix64(k ^ ver.rotate_left(17) ^ (n as u64).rotate_left(33));
+    for wi in 2..(n_words - 1) {
+        let got = u64::from_le_bytes(val[wi * 8..(wi + 1) * 8].try_into().unwrap());
+        if got != mc_val_word(k, ver, wi) {
             return false;
         }
-        csum ^= got.rotate_left(((w * 7) & 63) as u32);
+        acc = acc.rotate_left(7).wrapping_add(got ^ 0x517c_c1b7_2722_0a95);
     }
     let tail = u64::from_le_bytes(val[(n_words - 1) * 8..n_words * 8].try_into().unwrap());
-    tail == csum
+    tail == acc
 }
 
 #[inline(always)]
@@ -432,29 +436,42 @@ impl ZipfTable {
 }
 
 struct LatHist {
-    bins: Vec<u64>, // 0.1 us resolution up to 5000 us -> 50000 bins
+    fine: [u32; 2048],   // 0.1 us resolution: 0 .. 204.8 us (8 KiB -> L1D hot!)
+    coarse: [u32; 2048], // 1.0 us resolution: 204.8 .. 2252.8 us (8 KiB)
     overflow: u64,
     sum_us: f64,
     cnt: u64,
 }
 impl LatHist {
-    fn new() -> Self {
-        Self { bins: vec![0u64; 50_000], overflow: 0, sum_us: 0.0, cnt: 0 }
+    fn new() -> Box<Self> {
+        Box::new(Self {
+            fine: [0u32; 2048],
+            coarse: [0u32; 2048],
+            overflow: 0,
+            sum_us: 0.0,
+            cnt: 0,
+        })
     }
     #[inline(always)]
     fn record(&mut self, us: f64) {
         self.sum_us += us;
         self.cnt += 1;
         let b = (us * 10.0) as usize;
-        if b < self.bins.len() {
-            self.bins[b] += 1;
+        if b < 2048 {
+            self.fine[b] = self.fine[b].saturating_add(1);
         } else {
-            self.overflow += 1;
+            let c = ((us - 204.8) as usize).min(2048);
+            if c < 2048 {
+                self.coarse[c] = self.coarse[c].saturating_add(1);
+            } else {
+                self.overflow += 1;
+            }
         }
     }
     fn merge(&mut self, o: &Self) {
-        for (a, b) in self.bins.iter_mut().zip(o.bins.iter()) {
-            *a += *b;
+        for i in 0..2048 {
+            self.fine[i] = self.fine[i].saturating_add(o.fine[i]);
+            self.coarse[i] = self.coarse[i].saturating_add(o.coarse[i]);
         }
         self.overflow += o.overflow;
         self.sum_us += o.sum_us;
@@ -466,18 +483,25 @@ impl LatHist {
         }
         let target = ((self.cnt as f64) * q).ceil() as u64;
         let mut acc = 0u64;
-        for (i, &c) in self.bins.iter().enumerate() {
-            acc += c;
+        for (i, &c) in self.fine.iter().enumerate() {
+            acc += c as u64;
             if acc >= target {
                 return (i as f64 + 0.5) / 10.0;
             }
         }
-        5000.0
+        for (i, &c) in self.coarse.iter().enumerate() {
+            acc += c as u64;
+            if acc >= target {
+                return 204.8 + (i as f64) + 0.5;
+            }
+        }
+        2252.8
     }
 }
 
-/// Discover one UDP `src_port` per CN106 RX queue `0..n_rx_q-1` via `OP_PROBE` on `PROBE_UDP_PORT`.
-fn discover_rxq_ports(dev: &str, n_rx_q: usize, cqe_compress: bool) -> Vec<u16> {
+/// Discover one UDP `src_port` per CN106 RX queue `0..n_rx_q-1` via `PROBE_MAGIC`
+/// on the ACTUAL `app_udp_port` and `CLI_IP_COMMON` so the CN106 RSS 4-tuple matches 100%!
+fn discover_rxq_ports(dev: &str, n_rx_q: usize, app_udp_port: u16, cqe_compress: bool) -> Vec<u16> {
     if n_rx_q <= 1 {
         return vec![CLI_UDP_PORT_BASE];
     }
@@ -496,17 +520,17 @@ fn discover_rxq_ports(dev: &str, n_rx_q: usize, cqe_compress: bool) -> Vec<u16> 
     let mut rcs = [RxComp::default(); 32];
     let mut repost = [0u32; 32];
 
-    for port in 30_000u16..34_000u16 {
+    for port in 30_000u16..38_000u16 {
         if n_found == n_rx_q {
             break;
         }
         let slot = (seq as u32) & 255;
-        let dst = unsafe { std::slice::from_raw_parts_mut(tx_buf.add((slot * TX_STRIDE) as usize), 64) };
-        write_raw_req_hdr42(dst, 0, port, PROBE_UDP_PORT, 18);
-        dst[42..50].copy_from_slice(&seq.to_le_bytes());
-        dst[50..58].copy_from_slice(&probe_cookie(seq).to_le_bytes());
-        dst[58..60].fill(0);
-        let len = 60u32;
+        let dst = unsafe { std::slice::from_raw_parts_mut(tx_buf.add((slot * TX_STRIDE) as usize), 72) };
+        write_raw_req_hdr42(dst, 0, port, app_udp_port, 24);
+        dst[42..50].copy_from_slice(&PROBE_MAGIC.to_le_bytes());
+        dst[50..58].copy_from_slice(&seq.to_le_bytes());
+        dst[58..66].copy_from_slice(&probe_cookie(seq).to_le_bytes());
+        let len = 66u32;
         unsafe {
             raw_post_send_batch(rc, &slot, &len, 1, 1);
         }
@@ -517,11 +541,12 @@ fn discover_rxq_ports(dev: &str, n_rx_q: usize, cqe_compress: bool) -> Vec<u16> 
                 for i in 0..(n as usize) {
                     repost[i] = rcs[i].slot;
                     let p = unsafe { std::slice::from_raw_parts(rx_buf.add((rcs[i].slot * RX_STRIDE) as usize), rcs[i].byte_len as usize) };
-                    if p.len() >= 60 {
-                        let rseq = u64::from_le_bytes(p[42..50].try_into().unwrap());
-                        let rmagic = u32::from_le_bytes(p[54..58].try_into().unwrap());
-                        if rseq == seq && rmagic == 0x2910_cafe {
-                            let rq = u32::from_le_bytes(p[50..54].try_into().unwrap()) as usize;
+                    if p.len() >= 66 {
+                        let pmagic = u64::from_le_bytes(p[42..50].try_into().unwrap());
+                        let rseq = u64::from_le_bytes(p[50..58].try_into().unwrap());
+                        let rmagic = u32::from_le_bytes(p[62..66].try_into().unwrap());
+                        if pmagic == PROBE_MAGIC && rseq == seq && rmagic == 0x2910_cafe {
+                            let rq = u32::from_le_bytes(p[58..62].try_into().unwrap()) as usize;
                             if rq < n_rx_q && found[rq] == 0 {
                                 found[rq] = port;
                                 n_found += 1;
@@ -537,11 +562,9 @@ fn discover_rxq_ports(dev: &str, n_rx_q: usize, cqe_compress: bool) -> Vec<u16> 
         seq += 1;
     }
     unsafe { raw_close(rc) };
-    for q in 0..n_rx_q {
-        if found[q] == 0 {
-            eprintln!("WARN: probe missed rxq {q}, using fallback port");
-            found[q] = CLI_UDP_PORT_BASE + (q as u16);
-        }
+    if n_found != n_rx_q {
+        eprintln!("FATAL: probe found only {n_found}/{n_rx_q} rxqs (ports={found:?})");
+        std::process::exit(4);
     }
     found
 }
@@ -579,7 +602,7 @@ struct ThreadOut {
     rx_wire_bytes: u64,
     cqe_compress_active: u32,
     dt_s: f64,
-    hist: Option<LatHist>,
+    hist: Option<Box<LatHist>>,
 }
 
 fn main() {
@@ -598,6 +621,7 @@ fn main() {
     let mut base_cpu: usize = 4;
     let mut seed: u64 = 29100;
     let mut cqe_compress = true;
+    let mut sync_reset = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -615,6 +639,7 @@ fn main() {
             "--num-keys" => { i += 1; num_keys = args[i].parse().unwrap(); }
             "--base-cpu" => { i += 1; base_cpu = args[i].parse().unwrap(); }
             "--seed" => { i += 1; seed = args[i].parse().unwrap(); }
+            "--sync-reset" => { sync_reset = true; }
             "--cqe-compress" => {
                 i += 1;
                 cqe_compress = args[i] != "0" && args[i] != "false";
@@ -623,11 +648,10 @@ fn main() {
         }
         i += 1;
     }
-
     threads = threads.clamp(1, 16);
     let tsc_hz = calibrate_tsc_hz();
-    let port_for_rxq = Arc::new(discover_rxq_ports(&dev, card_rx_q, cqe_compress));
-
+    let app_udp_port = if app == "mica2" { MICA_UDP_PORT } else { MC_UDP_PORT };
+    let port_for_rxq = Arc::new(discover_rxq_ports(&dev, card_rx_q, app_udp_port, cqe_compress));
     let mica_keys_opt = if app == "mica2" {
         let klen = if workload == "small" { 16 } else { 8 };
         Some(Arc::new(generate_partition_keys(klen, MICA_KEYS_PER_PART)))
@@ -641,6 +665,8 @@ fn main() {
     };
 
     let barrier = Arc::new(Barrier::new(threads));
+    let bar_warm = Arc::new(Barrier::new(threads));
+    let bar_go = Arc::new(Barrier::new(threads));
     let mut handles = Vec::with_capacity(threads);
 
     for tid in 0..threads {
@@ -651,9 +677,10 @@ fn main() {
         let mk_opt = mica_keys_opt.as_ref().map(Arc::clone);
         let z_opt = zipf_opt.as_ref().map(Arc::clone);
         let bar = Arc::clone(&barrier);
+        let bw = Arc::clone(&bar_warm);
+        let bg = Arc::clone(&bar_go);
         let per_thr_w = ((window + threads - 1) / threads).clamp(1, INFLIGHT_CAP - 64);
         let per_thr_rate = rate_krps * 1e3 / (threads as f64);
-
         handles.push(std::thread::spawn(move || -> ThreadOut {
             pin_cpu(base_cpu + tid);
             let m_mac = srv_reply_src_mac(tid as u8);
@@ -689,8 +716,10 @@ fn main() {
 
             let t_start = Instant::now();
             let t_warm_end = t_start + Duration::from_secs_f64(warmup_s);
-            let t_run_end = t_warm_end + Duration::from_secs_f64(dur_s);
-            let t_drain_end = t_run_end + Duration::from_millis(40);
+            let mut t_run_end = t_warm_end + Duration::from_secs_f64(dur_s);
+            let mut t_drain_end = t_run_end + Duration::from_millis(40);
+            let mut warm_draining = false;
+            let mut warm_drain_deadline = t_warm_end + Duration::from_millis(150);
             let mut meas_started = false;
             let mut meas_t0 = Instant::now();
             let mut next_send_tsc = rdtsc_after_loads();
@@ -701,6 +730,14 @@ fn main() {
                 let is_small = wl_s == "small";
                 let klen = if is_small { 16usize } else { 8usize };
                 let vlen = if is_small { 64usize } else { 8usize };
+                let get_pay_len = (6 + 24 + klen) as u16;
+                let set_pay_len = (6 + 24 + klen + vlen) as u16;
+                let mut get_hdrs = vec![[0u8; RAW_HDR_LEN]; p_rxq.len()];
+                let mut set_hdrs = vec![[0u8; RAW_HDR_LEN]; p_rxq.len()];
+                for (q, &sport) in p_rxq.iter().enumerate() {
+                    write_raw_req_hdr42(&mut get_hdrs[q], tid as u8, sport, MICA_UDP_PORT, get_pay_len);
+                    write_raw_req_hdr42(&mut set_hdrs[q], tid as u8, sport, MICA_UDP_PORT, set_pay_len);
+                }
                 let part_keys = mk_opt.unwrap();
                 let my_parts: Vec<usize> = (0..MICA_PARTITIONS).filter(|p| p % threads == tid).collect();
                 let mut key_vers: Vec<Vec<u32>> = my_parts.iter().map(|_| vec![1u32; MICA_KEYS_PER_PART]).collect();
@@ -711,18 +748,42 @@ fn main() {
                 let mut kbuf = [0u8; 16];
                 let mut vbuf = [0u8; 64];
                 let mut exp_vbuf = [0u8; 64];
-
+                let rxq_len = p_rxq.len();
                 loop {
                     let now_inst = Instant::now();
-                    if !meas_started && now_inst >= t_warm_end {
-                        meas_started = true;
-                        meas_t0 = now_inst;
+                    if !meas_started {
+                        if !sync_reset {
+                            if now_inst >= t_warm_end {
+                                meas_started = true;
+                                meas_t0 = now_inst;
+                            }
+                        } else {
+                            if !warm_draining && now_inst >= t_warm_end {
+                                warm_draining = true;
+                                warm_drain_deadline = now_inst + Duration::from_millis(150);
+                            }
+                            if warm_draining && (in_flight_n == 0 || now_inst >= warm_drain_deadline) {
+                                bw.wait();
+                                if tid == 0 {
+                                    println!("WARMUP_DONE");
+                                    let _ = std::io::stdout().flush();
+                                    let mut line = String::new();
+                                    let _ = std::io::stdin().read_line(&mut line);
+                                }
+                                bg.wait();
+                                meas_started = true;
+                                meas_t0 = Instant::now();
+                                t_run_end = meas_t0 + Duration::from_secs_f64(dur_s);
+                                t_drain_end = t_run_end + Duration::from_millis(40);
+                                next_send_tsc = rdtsc_after_loads();
+                                continue;
+                            }
+                        }
                     }
-                    let sending = now_inst < t_run_end;
-                    if !sending && (in_flight_n == 0 || now_inst >= t_drain_end) {
+                    let sending = if !meas_started { !warm_draining } else { now_inst < t_run_end };
+                    if meas_started && !sending && (in_flight_n == 0 || now_inst >= t_drain_end) {
                         break;
                     }
-
                     // 1. Transmit burst
                     if sending && in_flight_n < per_thr_w {
                         let now_tsc = rdtsc_after_loads();
@@ -771,9 +832,9 @@ fn main() {
                             let tx_s = tx_slot_cur;
                             tx_slot_cur = (tx_slot_cur + 1) & (TX_SLOTS - 1);
                             let dst = unsafe { std::slice::from_raw_parts_mut(tx_buf.add((tx_s * TX_STRIDE) as usize), TX_STRIDE as usize) };
-                            let pay_len = 6 + 24 + klen + if is_set { vlen } else { 0 };
-                            let sport = p_rxq[part % p_rxq.len()];
-                            write_raw_req_hdr42(dst, tid as u8, sport, MICA_UDP_PORT, pay_len as u16);
+                            let pay_len = if is_set { set_pay_len as usize } else { get_pay_len as usize };
+                            let rq_idx = part % rxq_len;
+                            dst[..RAW_HDR_LEN].copy_from_slice(if is_set { &set_hdrs[rq_idx] } else { &get_hdrs[rq_idx] });
                             dst[42..48].copy_from_slice(&[0x78, 1, tid as u8, OP_NET, 0, 0]);
                             let w0 = pack_seq_meta(rpc_seq, OP_NET);
                             let w2 = pack_mica_meta(op, 0, klen as u8, if is_set { vlen as u8 } else { 0 }, tag32);
@@ -893,15 +954,44 @@ fn main() {
                 let mut in_flight_n = 0usize;
                 let mut lseq = 1u32;
                 let sport = p_rxq[tid % p_rxq.len()];
+                let mut mc_get_hdr = [0u8; RAW_HDR_LEN];
+                let mut mc_set_hdr = [0u8; RAW_HDR_LEN];
+                write_raw_req_hdr42(&mut mc_get_hdr, tid as u8, sport, MC_UDP_PORT, 48);
+                write_raw_req_hdr42(&mut mc_set_hdr, tid as u8, sport, MC_UDP_PORT, (56 + vlen) as u16);
 
                 loop {
                     let now_inst = Instant::now();
-                    if !meas_started && now_inst >= t_warm_end {
-                        meas_started = true;
-                        meas_t0 = now_inst;
+                    if !meas_started {
+                        if !sync_reset {
+                            if now_inst >= t_warm_end {
+                                meas_started = true;
+                                meas_t0 = now_inst;
+                            }
+                        } else {
+                            if !warm_draining && now_inst >= t_warm_end {
+                                warm_draining = true;
+                                warm_drain_deadline = now_inst + Duration::from_millis(150);
+                            }
+                            if warm_draining && (in_flight_n == 0 || now_inst >= warm_drain_deadline) {
+                                bw.wait();
+                                if tid == 0 {
+                                    println!("WARMUP_DONE");
+                                    let _ = std::io::stdout().flush();
+                                    let mut line = String::new();
+                                    let _ = std::io::stdin().read_line(&mut line);
+                                }
+                                bg.wait();
+                                meas_started = true;
+                                meas_t0 = Instant::now();
+                                t_run_end = meas_t0 + Duration::from_secs_f64(dur_s);
+                                t_drain_end = t_run_end + Duration::from_millis(40);
+                                next_send_tsc = rdtsc_after_loads();
+                                continue;
+                            }
+                        }
                     }
-                    let sending = now_inst < t_run_end;
-                    if !sending && (in_flight_n == 0 || now_inst >= t_drain_end) {
+                    let sending = if !meas_started { !warm_draining } else { now_inst < t_run_end };
+                    if meas_started && !sending && (in_flight_n == 0 || now_inst >= t_drain_end) {
                         break;
                     }
 
@@ -947,7 +1037,7 @@ fn main() {
                             } else {
                                 build_mc_get_udp(key, opaque, &mut dst[RAW_HDR_LEN..])
                             };
-                            write_raw_req_hdr42(dst, tid as u8, sport, MC_UDP_PORT, mc_len as u16);
+                            dst[..RAW_HDR_LEN].copy_from_slice(if is_set { &mc_set_hdr } else { &mc_get_hdr });
                             let frame_len = (RAW_HDR_LEN + mc_len) as u32;
                             tx_slots_b[nb] = tx_s;
                             tx_lens_b[nb] = frame_len;
