@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420">
+  <defs>
+    <style>
+      .title { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 16px; font-weight: 700; fill: #0f172a; }
+      .title-a { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 16px; font-weight: 700; fill: #0f766e; }
+      .box-t { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 13px; font-weight: 700; fill: #1e293b; text-anchor: middle; }
+      .box-ta { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 13px; font-weight: 700; fill: #0f766e; text-anchor: middle; }
+      .sub { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 11px; fill: #475569; text-anchor: middle; }
+      .suba { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 11px; fill: #115e59; text-anchor: middle; }
+      .big-g { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 28px; font-weight: 800; fill: #64748b; text-anchor: end; }
+      .big-a { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 28px; font-weight: 800; fill: #0d9488; text-anchor: end; }
+      .unit-g { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 11.5px; font-weight: 600; fill: #64748b; text-anchor: end; }
+      .unit-a { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 11.5px; font-weight: 700; fill: #0f766e; text-anchor: end; }
+      .pill { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; font-size: 10.5px; font-weight: 700; fill: #ffffff; text-anchor: middle; }
+    </style>
+    <marker id="ag" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="aa" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0d9488"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="420" fill="#ffffff"/>
+
+  <!-- TOP BAND: R0 Baseline -->
+  <rect x="24" y="20" width="912" height="172" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="44" y="50" class="title">R0 基线（逐包 4-beat + 软件哈希 + 忙等自旋）</text>
+  <text x="916" y="52" class="big-g" id="r0-big">99.3%</text>
+  <text x="916" y="70" class="unit-g" id="r0-sub">21.8 cyc/包 · 177.5 Mpps</text>
+
+  <!-- R0 stages -->
+  <rect x="44" y="86" width="176" height="82" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="132" y="114" class="box-t">CN106 RX 核</text>
+  <text x="132" y="135" class="sub">逐包写 4-beat 序列号</text>
+  <text x="132" y="153" class="sub">多子环 (4–8 环)</text>
+
+  <line x1="220" y1="127" x2="254" y2="127" stroke="#64748b" stroke-width="2" marker-end="url(#ag)"/>
+
+  <rect x="260" y="86" width="194" height="82" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="357" y="114" class="box-t">Host 逐包轮询 + 复位</text>
+  <text x="357" y="135" class="sub">读 q3/q0/q12 验真</text>
+  <text x="357" y="153" class="sub">每包 3 次写脏 L1d</text>
+
+  <line x1="454" y1="127" x2="488" y2="127" stroke="#64748b" stroke-width="2" marker-end="url(#ag)"/>
+
+  <rect x="494" y="86" width="190" height="82" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="589" y="114" class="box-t">软件 5-tuple jhash</text>
+  <text x="589" y="135" class="sub">21 步串行混洗</text>
+  <text x="589" y="153" class="sub">每包 ~33 条额外指令</text>
+
+  <line x1="684" y1="127" x2="718" y2="127" stroke="#64748b" stroke-width="2" marker-end="url(#ag)"/>
+
+  <rect x="724" y="86" width="192" height="82" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.3"/>
+  <text x="820" y="114" class="box-t">空闲全速自旋</text>
+  <text x="820" y="135" class="sub">高 GIPS 占满前端</text>
+  <text x="820" y="153" class="sub">抢占 SMT cpu104</text>
+
+  <!-- BOTTOM BAND: R2 + R3 + R4 + R5 -->
+  <rect x="24" y="214" width="912" height="186" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.8"/>
+  <text x="44" y="246" class="title-a">R2–R5 精简 RX（批量 prod_idx + 硬件 RSS + WAITPKG 让渡）</text>
+  <text x="916" y="248" class="big-a" id="r2-big">32.2%</text>
+  <text x="916" y="266" class="unit-a" id="r2-sub">7.2 cyc/包 · 174.7 Mpps</text>
+
+  <!-- R2-R5 stages -->
+  <rect x="44" y="284" width="176" height="94" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+  <rect x="64" y="274" width="46" height="18" rx="9" fill="#0d9488"/>
+  <text x="87" y="287" class="pill">R2/R4</text>
+  <text x="132" y="314" class="box-ta">CN106 批量提交</text>
+  <text x="132" y="335" class="suba">原包 60 B + [60..64) RSS</text>
+  <text x="132" y="355" class="suba">dmb oshst + 1 行 prod_idx</text>
+
+  <line x1="220" y1="331" x2="254" y2="331" stroke="#0d9488" stroke-width="2.2" marker-end="url(#aa)"/>
+
+  <rect x="260" y="284" width="194" height="94" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+  <rect x="280" y="274" width="46" height="18" rx="9" fill="#0d9488"/>
+  <text x="303" y="287" class="pill">R2/R3</text>
+  <text x="357" y="314" class="box-ta">计数循环 · 零写回</text>
+  <text x="357" y="335" class="suba">每批 1 次读 prod_idx</text>
+  <text x="357" y="355" class="suba">0 复位 · 单环汇聚</text>
+
+  <line x1="454" y1="331" x2="488" y2="331" stroke="#0d9488" stroke-width="2.2" marker-end="url(#aa)"/>
+
+  <rect x="494" y="284" width="190" height="94" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+  <rect x="514" y="274" width="34" height="18" rx="9" fill="#0d9488"/>
+  <text x="531" y="287" class="pill">R4</text>
+  <text x="589" y="314" class="box-ta">硬件 RSS 索引表</text>
+  <text x="589" y="335" class="suba">16 KiB 4路精确 5-tuple</text>
+  <text x="589" y="355" class="suba">命中零 jhash · 0 错路由</text>
+
+  <line x1="684" y1="331" x2="718" y2="331" stroke="#0d9488" stroke-width="2.2" marker-end="url(#aa)"/>
+
+  <rect x="724" y="284" width="192" height="94" rx="8" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+  <rect x="744" y="274" width="34" height="18" rx="9" fill="#0d9488"/>
+  <text x="761" y="287" class="pill">R5</text>
+  <text x="820" y="314" class="box-ta">UMWAIT / TPAUSE</text>
+  <text x="820" y="335" class="suba">低载降空转 5–125×</text>
+  <text x="820" y="355" class="suba">释放 SMT 核给 cpu104</text>
+</svg>

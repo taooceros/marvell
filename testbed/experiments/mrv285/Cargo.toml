@@ -1,0 +1,19 @@
+[package]
+name = "mrv285"
+description = "MRV-285: Lowering Host-Side RX CPU Occupancy (Zero-Writeback RX, Ensō-Style Batched prod_idx, Consolidated Ring Count, CN106 NIX0 HW RSS Tag Offload, and Sapphire Rapids UMONITOR/UMWAIT)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv279 = { path = "../mrv279" }
+mrv282 = { path = "../mrv282" }
+mrv283 = { path = "../mrv283" }
+mrv284 = { path = "../mrv284" }
