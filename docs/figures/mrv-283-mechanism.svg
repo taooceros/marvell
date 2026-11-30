@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 380" width="1040" height="380">
+  <rect width="1040" height="380" fill="#ffffff"/>
+  <style>
+    .t { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #0f172a; }
+    .hdr { font-size: 15px; font-weight: 700; }
+    .lbl { font-size: 12.5px; font-weight: 700; }
+    .sub { font-size: 11px; fill: #475569; }
+    .big { font-size: 19px; font-weight: 700; }
+    .acc { fill: #0f766e; }
+    .box { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; rx: 7; }
+    .box-acc { fill: #f0fdfa; stroke: #0f766e; stroke-width: 1.8; rx: 7; }
+    .box-dim { fill: #f1f5f9; stroke: #cbd5e1; stroke-width: 1.3; stroke-dasharray: 5 3; rx: 7; }
+    .arr { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+    .arr-acc { stroke: #0f766e; stroke-width: 2.0; fill: none; marker-end: url(#aa); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M0,1.5 L9,5 L0,8.5 Z" fill="#64748b"/>
+    </marker>
+    <marker id="aa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,1.5 L9,5 L0,8.5 Z" fill="#0f766e"/>
+    </marker>
+  </defs>
+
+  <!-- Row 1: S0 DPDK Baseline -->
+  <text x="24" y="42" class="t hdr">S0 DPDK 基线</text>
+  <text x="24" y="62" class="t sub">4 Cache Line / 包</text>
+
+  <rect x="176" y="20" width="150" height="52" class="box"/>
+  <text x="251" y="42" text-anchor="middle" class="t lbl">CQE L0 + L1</text>
+  <text x="251" y="60" text-anchor="middle" class="t sub">2× ldar + 128 B 写清</text>
+
+  <path d="M326,46 L354,46" class="arr"/>
+
+  <rect x="356" y="20" width="150" height="52" class="box"/>
+  <text x="431" y="42" text-anchor="middle" class="t lbl">rte_mbuf 写回</text>
+  <text x="431" y="60" text-anchor="middle" class="t sub">rearm + len + free</text>
+
+  <path d="M506,46 L534,46" class="arr"/>
+
+  <rect x="536" y="20" width="150" height="52" class="box"/>
+  <text x="611" y="42" text-anchor="middle" class="t lbl">60 B 载荷读</text>
+  <text x="611" y="60" text-anchor="middle" class="t sub">2 KiB 池 (16 MiB)</text>
+
+  <path d="M686,46 L714,46" class="arr"/>
+
+  <rect x="716" y="20" width="154" height="52" class="box"/>
+  <text x="793" y="42" text-anchor="middle" class="t lbl">PEM0 WC + 释池</text>
+  <text x="793" y="60" text-anchor="middle" class="t sub">pktmbuf_free_bulk</text>
+
+  <text x="954" y="44" text-anchor="middle" class="t big">30.6 Mpps</text>
+  <text x="954" y="63" text-anchor="middle" class="t sub">64.5 cyc · 217 inst</text>
+
+  <!-- Row 2: S3l Zero-mbuf 1-Line CQE -->
+  <line x1="24" y1="96" x2="1016" y2="96" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="24" y="156" class="t hdr acc">S3l 零 mbuf 单核</text>
+  <text x="24" y="176" class="t sub">2 洁 Line / 包 · 0 写回</text>
+
+  <rect x="176" y="136" width="150" height="54" class="box-acc"/>
+  <text x="251" y="159" text-anchor="middle" class="t lbl acc">仅读 CQE L1</text>
+  <text x="251" y="178" text-anchor="middle" class="t sub">均摊 LDADDA · 0 写</text>
+
+  <rect x="356" y="136" width="150" height="54" class="box-dim"/>
+  <text x="431" y="159" text-anchor="middle" class="t sub">完全旁路</text>
+  <text x="431" y="178" text-anchor="middle" class="t sub">0 次 mbuf 读写</text>
+
+  <path d="M326,144 C356,104 506,104 534,144" class="arr-acc"/>
+
+  <rect x="536" y="136" width="150" height="54" class="box-acc"/>
+  <text x="611" y="159" text-anchor="middle" class="t lbl acc">+8/+4 预取 + 4×ldp</text>
+  <text x="611" y="178" text-anchor="middle" class="t sub">512 B L2 池 (2 MiB)</text>
+
+  <path d="M686,163 L714,163" class="arr-acc"/>
+
+  <rect x="716" y="136" width="154" height="54" class="box-acc"/>
+  <text x="793" y="159" text-anchor="middle" class="t lbl acc">PEM0 WC + NPA</text>
+  <text x="793" y="178" text-anchor="middle" class="t sub">双 Bank STEORL 直释</text>
+
+  <text x="954" y="160" text-anchor="middle" class="t big acc">66.1 Mpps</text>
+  <text x="954" y="179" text-anchor="middle" class="t sub">29.8 cyc · 78.0 纯收包</text>
+
+  <!-- Row 3: S4 Strictly In-Order Single-Flow Pipeline -->
+  <line x1="24" y1="214" x2="1016" y2="214" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="24" y="280" class="t hdr acc">S4 单流保序流水</text>
+  <text x="24" y="300" class="t sub">1 Disp + 3 Workers</text>
+  <text x="24" y="317" class="t sub">严格单调 ooo = 0</text>
+
+  <rect x="176" y="266" width="150" height="62" class="box-acc"/>
+  <text x="251" y="293" text-anchor="middle" class="t lbl acc">R0 分发核</text>
+  <text x="251" y="313" text-anchor="middle" class="t sub">仅读 RQ0 CQE L1</text>
+
+  <path d="M326,297 L382,251" class="arr-acc"/>
+  <path d="M326,297 L382,297" class="arr-acc"/>
+  <path d="M326,297 L382,343" class="arr-acc"/>
+
+  <rect x="386" y="235" width="188" height="32" class="box"/>
+  <text x="480" y="256" text-anchor="middle" class="t lbl">R1: (w9, seq) → WC 窗 0</text>
+
+  <rect x="386" y="281" width="188" height="32" class="box"/>
+  <text x="480" y="302" text-anchor="middle" class="t lbl">R2: (w9, seq) → WC 窗 1</text>
+
+  <rect x="386" y="327" width="188" height="32" class="box"/>
+  <text x="480" y="348" text-anchor="middle" class="t lbl">R3: (w9, seq) → WC 窗 2</text>
+
+  <path d="M574,251 L634,288" class="arr-acc"/>
+  <path d="M574,297 L634,297" class="arr-acc"/>
+  <path d="M574,343 L634,306" class="arr-acc"/>
+
+  <rect x="638" y="266" width="232" height="62" class="box-acc"/>
+  <text x="754" y="293" text-anchor="middle" class="t lbl acc">主机 rx_zone[seq] 精确槽</text>
+  <text x="754" y="313" text-anchor="middle" class="t sub">1 主机核顺序轮询 → 1 TX 核</text>
+
+  <text x="954" y="293" text-anchor="middle" class="t big acc">68.9 Mpps</text>
+  <text x="954" y="313" text-anchor="middle" class="t sub">99.3% 1-TX · ooo = 0</text>
+</svg>

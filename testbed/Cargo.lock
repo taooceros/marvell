@@ -684,6 +684,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mrv283"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "ctrlc",
+ "dpdk",
+ "dpdk-sys",
+ "libc",
+ "mrv195",
+ "mrv279",
+ "mrv282",
+ "testbed",
+]
+
+[[package]]
 name = "nix"
 version = "0.31.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

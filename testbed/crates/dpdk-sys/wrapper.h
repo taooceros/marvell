@@ -51,6 +51,9 @@ static inline void dpdk_sys_pktmbuf_set_len(struct rte_mbuf *m, uint16_t len) {
 static inline unsigned int dpdk_sys_mempool_avail_count(const struct rte_mempool *mp) {
 	return rte_mempool_avail_count(mp);
 }
+static inline uint64_t dpdk_sys_mempool_pool_id(const struct rte_mempool *mp) {
+	return mp ? mp->pool_id : 0ULL;
+}
 
 /* Chain `tail` onto `head` for multi-segment TX frames (MTU=9000 scatter/gather). */
 static inline int dpdk_sys_mbuf_chain(struct rte_mbuf *head, struct rte_mbuf *tail) {
@@ -1298,6 +1301,74 @@ dpdk_sys_cn10k_cqe_clear_bench(uint16_t port_id, uint16_t queue_id, uint64_t ite
 		asm volatile("dmb oshst" ::: "memory");
 	}
 }
+
+/* Sync DPDK's internal rxq->head and rxq->available after a raw CQE polling loop. */
+static inline int
+dpdk_sys_cn10k_rxq_set_head_avail(uint16_t port_id, uint16_t queue_id,
+				  uint32_t head, uint32_t available)
+{
+	struct dpdk_sys_cn10k_rxq *rxq =
+		(struct dpdk_sys_cn10k_rxq *)rte_eth_fp_ops[port_id].rxq.data[queue_id];
+	if (!rxq)
+		return -1;
+	rxq->head = head & rxq->qmask;
+	rxq->available = available;
+	return 0;
+}
+
+/* Direct CN10K NPA_LF_AURA_BATCH_FREE0 via hardware LMTST STEORL (up to 15 ptrs/line,
+ * 16 lines = 240 ptrs per STEORL, fabs = 1, matching marvell-dpdk roc_npa.h:496-589).
+ */
+static inline void
+dpdk_sys_cn10k_npa_batch_free_lmt(uint64_t aura_handle, uint64_t lmt_base, uint16_t lmt_id,
+				  const uint64_t *ptrs, uint16_t n)
+{
+	if (n == 0 || aura_handle == 0 || lmt_base == 0)
+		return;
+	const uint64_t aura_id = aura_handle & 0xFFFFULL;
+	const uint64_t aura_base = aura_handle & ~0xFFFFULL;
+	const uint64_t free_addr = aura_base + 0x400ULL; /* NPA_LF_AURA_BATCH_FREE0 */
+	const uint64_t free0_full = aura_id | (1ULL << 63) | (3ULL << 32); /* fabs=1, count_eot=1 */
+
+	uint16_t rem = n;
+	const uint64_t *src = ptrs;
+	while (rem > 0) {
+		uint16_t chunk = (rem > 240u) ? 240u : rem;
+		uint16_t lnum = 0;
+		uint64_t send_data = (uint64_t)lmt_id;
+		uint64_t tar_addr = free_addr;
+		uint64_t *lbase = (uint64_t *)((uintptr_t)lmt_base + ((uint64_t)lmt_id << 7));
+
+		uint16_t left = chunk;
+		while (left > 0) {
+			uint16_t k = (left >= 15u) ? 15u : left;
+			uint64_t *line = lbase + ((uint64_t)lnum << 4);
+			line[0] = (k == 15u)
+				? free0_full
+				: (aura_id | (1ULL << 63) | ((uint64_t)(k & 3u) << 32));
+			for (uint16_t j = 0; j < k; j++)
+				line[j + 1u] = src[j];
+			uint64_t dw_m1 = (uint64_t)(k >> 1);
+			if (lnum == 0) {
+				tar_addr = free_addr | (dw_m1 << 4);
+			} else {
+				send_data |= dw_m1 << (19u + 3u * (lnum - 1u));
+			}
+			src += k;
+			left -= k;
+			lnum++;
+		}
+		send_data |= (uint64_t)(lnum - 1u) << 12;
+		asm volatile(
+			".arch_extension lse\n\t"
+			"steorl %x[d], [%[rs]]\n\t"
+			"dsb st"
+			:
+			: [d] "r"(send_data), [rs] "r"(tar_addr)
+			: "memory");
+		rem -= chunk;
+	}
+}
 #else
 static inline int dpdk_sys_cn10k_rx_drop_re_set(uint16_t p, int e) { (void)p; (void)e; return -1; }
 static inline int dpdk_sys_cn10k_rxq_inspect(uint16_t p, uint16_t q, struct dpdk_sys_cn10k_rxq_info *o) { (void)p; (void)q; (void)o; return -1; }
@@ -1312,6 +1383,8 @@ static inline uint16_t dpdk_sys_cn10k_rx_burst_cqe_direct(uint16_t p, uint16_t q
 static inline uint16_t dpdk_sys_cn10k_rx_burst_cqe_direct_safe(uint16_t p, uint16_t q, struct rte_mbuf **r, uint16_t k, struct dpdk_sys_cqe_peek_stats *s, uint32_t f, uint64_t w) { (void)p;(void)q;(void)r;(void)k;(void)s;(void)f;(void)w; return 0; }
 static inline uint64_t dpdk_sys_cn10k_cqe_peek_w0_w9_bench(uint16_t p, uint16_t q, uint64_t i) { (void)p;(void)q;(void)i; return 0; }
 static inline void dpdk_sys_cn10k_cqe_clear_bench(uint16_t p, uint16_t q, uint64_t i, int f) { (void)p;(void)q;(void)i;(void)f; }
+static inline int dpdk_sys_cn10k_rxq_set_head_avail(uint16_t p, uint16_t q, uint32_t h, uint32_t a) { (void)p;(void)q;(void)h;(void)a; return -1; }
+static inline void dpdk_sys_cn10k_npa_batch_free_lmt(uint64_t a, uint64_t b, uint16_t l, const uint64_t *p, uint16_t n) { (void)a;(void)b;(void)l;(void)p;(void)n; }
 #endif
 /* ---------------------------------------------------------------------------
  * MRV-265: CN106 NIX0 raw LMTST (scalar / vec4 / 2-seg zero-copy df=1 LDD /

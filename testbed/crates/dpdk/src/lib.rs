@@ -302,6 +302,10 @@ impl<'e> Mempool<'e> {
     pub fn avail_count(&self) -> u32 {
         unsafe { sys::dpdk_sys_mempool_avail_count(self.raw.as_ptr()) }
     }
+
+    pub fn pool_id(&self) -> u64 {
+        unsafe { sys::dpdk_sys_mempool_pool_id(self.raw.as_ptr()) }
+    }
 }
 
 impl Drop for Mempool<'_> {
@@ -1509,6 +1513,16 @@ impl<'e> RxQueue<'_, 'e> {
         let mut out = CqOracle::default();
         let rc = unsafe { sys::dpdk_sys_cn10k_cqe_direct_sync(self.port, self.queue, &mut out) };
         if rc == 0 { Ok(out) } else { Err(rc) }
+    }
+
+    pub fn cn10k_info(&self) -> Option<Cn10kRxqInfo> {
+        let mut info = Cn10kRxqInfo::default();
+        let rc = unsafe { sys::dpdk_sys_cn10k_rxq_inspect(self.port, self.queue, &mut info) };
+        if rc == 0 { Some(info) } else { None }
+    }
+
+    pub fn cn10k_set_head_avail(&mut self, head: u32, available: u32) -> bool {
+        unsafe { sys::dpdk_sys_cn10k_rxq_set_head_avail(self.port, self.queue, head, available) == 0 }
     }
 }
 

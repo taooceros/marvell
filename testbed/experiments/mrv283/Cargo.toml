@@ -1,0 +1,17 @@
+[package]
+name = "mrv283"
+description = "MRV-283: CN106 Single-Core RX Speedup & Strictly In-Order Single-Flow Pipelining (Zero-mbuf Raw CQE + Direct NPA LMTST)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv279 = { path = "../mrv279" }
+mrv282 = { path = "../mrv282" }
