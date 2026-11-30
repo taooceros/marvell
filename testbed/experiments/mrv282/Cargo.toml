@@ -1,0 +1,16 @@
+[package]
+name = "mrv282"
+description = "MRV-282: Enso 7.3.1 Pure 64B Raw Ethernet Stateful Maglev L4 LB (Zero RoCEv2, tail60+vec4, 16RX+4TX)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv279 = { path = "../mrv279" }

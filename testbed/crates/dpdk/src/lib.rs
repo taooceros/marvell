@@ -837,6 +837,40 @@ impl<'e> Port<'e> {
         disable_fc: bool,
         rlimit_mbps: Option<u32>,
     ) -> Result<Self> {
+        let rx_pools: Vec<&Mempool<'e>> = (0..rx_queues).map(|_| rx_pool).collect();
+        Self::start_with_opts_rss_asym_per_queue_ex(
+            eal,
+            id,
+            &rx_pools,
+            tx_queues,
+            rx_desc,
+            tx_desc,
+            mtu,
+            enable_rss,
+            tx_offloads,
+            disable_fc,
+            rlimit_mbps,
+        )
+    }
+
+    /// Asymmetric RSS port startup with per-RX-queue private `Mempool`s (eliminating
+    /// cross-core NPA pool cache-line contention on multi-RX-core CN106 topologies).
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_with_opts_rss_asym_per_queue_ex(
+        eal: &'e Eal,
+        id: u16,
+        rx_pools: &[&Mempool<'e>],
+        tx_queues: u16,
+        rx_desc: u16,
+        tx_desc: u16,
+        mtu: Option<u16>,
+        enable_rss: bool,
+        tx_offloads: u64,
+        disable_fc: bool,
+        rlimit_mbps: Option<u32>,
+    ) -> Result<Self> {
+        let rx_queues = rx_pools.len() as u16;
+        assert!(rx_queues > 0, "at least one RX queue required");
         let socket = Self::socket_of(eal, id) as u32;
         let mut rss_hf = 0u64;
         unsafe {
@@ -861,7 +895,7 @@ impl<'e> Port<'e> {
                     rx_desc,
                     socket,
                     std::ptr::null(),
-                    rx_pool.raw.as_ptr(),
+                    rx_pools[q as usize].raw.as_ptr(),
                 );
                 check("rte_eth_rx_queue_setup", rx)?;
             }

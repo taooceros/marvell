@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 370" width="1040" height="370">
+  <defs>
+    <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b"/>
+    </marker>
+    <marker id="arr-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0f766e"/>
+    </marker>
+    <style>
+      .t { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #0f172a; }
+      .sub { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #475569; }
+      .muted { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #64748b; }
+      .acc { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #0f766e; }
+      .wh { font-family: "DejaVu Sans", "Droid Sans Fallback", sans-serif; fill: #ffffff; }
+    </style>
+  </defs>
+
+  <rect width="1040" height="370" fill="#ffffff"/>
+
+  <!-- ===================================================================== -->
+  <!-- TOP REFERENCE TRACK: Zero-PCIe On-Card Full-Duplex Ceiling            -->
+  <!-- ===================================================================== -->
+  <text x="28" y="34" font-size="12" font-weight="700" class="muted">对照：零 PCIe 卡内全双工上限</text>
+
+  <rect x="28" y="48" width="96" height="58" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <text x="76" y="73" text-anchor="middle" font-size="13" font-weight="700" class="sub">100GbE</text>
+  <text x="76" y="92" text-anchor="middle" font-size="11" class="muted">64 B 原生帧</text>
+
+  <line x1="124" y1="77" x2="188" y2="77" stroke="#64748b" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="196" y="46" width="532" height="62" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6,4"/>
+  <text x="462" y="73" text-anchor="middle" font-size="14" font-weight="700" class="t">CN106 16× 核 card-echo（NIX0 全双工 · 无 PCIe）</text>
+  <text x="462" y="94" text-anchor="middle" font-size="11.5" class="sub">直连 eth0 · 原地 Maglev 改写 · 硬件 FCS</text>
+
+  <line x1="728" y1="77" x2="790" y2="77" stroke="#64748b" stroke-width="2" marker-end="url(#arr-g)"/>
+
+  <rect x="798" y="42" width="214" height="70" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>
+  <text x="905" y="74" text-anchor="middle" font-size="24" font-weight="800" class="sub">84.1 Mpps</text>
+  <text x="905" y="98" text-anchor="middle" font-size="12" font-weight="600" class="muted">W=1: 3.65 µs</text>
+
+  <!-- Divider -->
+  <line x1="28" y1="132" x2="1012" y2="132" stroke="#e2e8f0" stroke-width="1.2"/>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN TRACK: DirectPush Pure 64 B Host-NIC Datapath                    -->
+  <!-- ===================================================================== -->
+  <text x="28" y="158" font-size="12.5" font-weight="700" class="acc">DirectPush：纯 64 B 零拷贝主卡通路（PCIe Gen5 x4）</text>
+
+  <!-- 16x RX Cores (width 128: x=28..156) -->
+  <rect x="28" y="176" width="128" height="148" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6"/>
+  <text x="92" y="206" text-anchor="middle" font-size="14" font-weight="700" class="t">16× RX 核</text>
+  <rect x="40" y="220" width="104" height="28" rx="5" fill="#e2e8f0"/>
+  <text x="92" y="239" text-anchor="middle" font-size="11.5" font-weight="600" class="t">独立 Mempool</text>
+  <rect x="40" y="256" width="104" height="28" rx="5" fill="#e2e8f0"/>
+  <text x="92" y="275" text-anchor="middle" font-size="11.5" font-weight="600" class="t">8× WC 窗口</text>
+  <text x="92" y="308" text-anchor="middle" font-size="11" class="muted">bulk-free · 0 丢包</text>
+
+  <!-- RX -> Host arrow (gap 88 px: 156..244) -->
+  <line x1="156" y1="250" x2="236" y2="250" stroke="#64748b" stroke-width="2.2" marker-end="url(#arr-g)"/>
+  <text x="196" y="234" text-anchor="middle" font-size="11" font-weight="700" class="sub">PEM0 WC</text>
+  <text x="196" y="270" text-anchor="middle" font-size="10.5" class="muted">4-beat seq</text>
+
+  <!-- Host Maglev (width 184: x=244..428) -->
+  <rect x="244" y="176" width="184" height="148" rx="10" fill="#f8fafc" stroke="#0f766e" stroke-width="1.8"/>
+  <text x="336" y="204" text-anchor="middle" font-size="14" font-weight="700" class="t">Host Maglev</text>
+  <text x="336" y="224" text-anchor="middle" font-size="11.5" class="sub">AVX2 原地 64 B · 无 ICRC</text>
+
+  <rect x="258" y="238" width="156" height="32" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.2"/>
+  <text x="336" y="259" text-anchor="middle" font-size="12.5" font-weight="800" class="acc">H=1: 76.7 Mpps</text>
+
+  <text x="336" y="292" text-anchor="middle" font-size="11.5" font-weight="600" class="sub">52.4 cyc · 13.0 ns</text>
+  <text x="336" y="311" text-anchor="middle" font-size="11" class="muted">H=2 即满卡顶</text>
+
+  <!-- Host -> TX arrow (generous gap 132 px: 428..560) -->
+  <line x1="428" y1="250" x2="552" y2="250" stroke="#0f766e" stroke-width="2.6" marker-end="url(#arr-t)"/>
+  <text x="490" y="220" text-anchor="middle" font-size="11.5" font-weight="700" class="acc">MOVDIR64B</text>
+  <text x="490" y="238" text-anchor="middle" font-size="10.5" class="sub">60 B 帧 + 4 B tail</text>
+  <text x="490" y="272" text-anchor="middle" font-size="10.5" font-weight="600" class="acc">MT_NORMAL_NC</text>
+  <text x="490" y="289" text-anchor="middle" font-size="10.5" class="muted">0 SFENCE · 0 写回</text>
+
+  <!-- Dedicated TX Cores (width 168: x=560..728) -->
+  <rect x="560" y="176" width="168" height="148" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/>
+  <text x="644" y="204" text-anchor="middle" font-size="14" font-weight="700" class="acc">1× / 4× 专职 TX</text>
+  <rect x="576" y="218" width="136" height="28" rx="5" fill="#ffffff" stroke="#0f766e" stroke-width="1.1"/>
+  <text x="644" y="237" text-anchor="middle" font-size="11.5" font-weight="700" class="t">vec4 · 4 pkt/LMT</text>
+  <rect x="576" y="254" width="136" height="28" rx="5" fill="#ffffff" stroke="#0f766e" stroke-width="1.1"/>
+  <text x="644" y="273" text-anchor="middle" font-size="11.5" font-weight="700" class="acc">自适应退避 2 µs</text>
+  <text x="644" y="308" text-anchor="middle" font-size="11.5" font-weight="700" class="sub">1-TX: 69.4M · 28 cyc</text>
+
+  <!-- TX -> Result arrow (gap 70 px: 728..798) -->
+  <line x1="728" y1="250" x2="790" y2="250" stroke="#0f766e" stroke-width="2.8" marker-end="url(#arr-t)"/>
+  <text x="759" y="235" text-anchor="middle" font-size="11" font-weight="700" class="acc">NIX0</text>
+  <text x="759" y="269" text-anchor="middle" font-size="10.5" class="muted">+FCS</text>
+
+  <!-- FOCAL RESULT BADGE (width 214: x=798..1012) -->
+  <rect x="798" y="172" width="214" height="156" rx="12" fill="#0f766e"/>
+  <text x="905" y="204" text-anchor="middle" font-size="12.5" font-weight="700" class="wh">H = 2 / 4 端到端实测</text>
+  <text x="905" y="246" text-anchor="middle" font-size="31" font-weight="800" class="wh">84.8 Mpps</text>
+  <rect x="822" y="260" width="166" height="26" rx="13" fill="#ffffff"/>
+  <text x="905" y="278" text-anchor="middle" font-size="12.5" font-weight="800" class="acc">100.8% 零 PCIe 卡顶</text>
+  <text x="905" y="311" text-anchor="middle" font-size="12.5" font-weight="700" class="wh">W=1: 4.55 µs (+0.90 µs)</text>
+
+  <!-- Bottom crisp alignment bar -->
+  <text x="92" y="352" text-anchor="middle" font-size="11" class="muted">cpus 4..19</text>
+  <text x="336" y="352" text-anchor="middle" font-size="11" class="muted">DDIO 100% · B=32</text>
+  <text x="644" y="352" text-anchor="middle" font-size="11" font-weight="700" class="acc">cpus 20..23 · 0 退避税</text>
+  <text x="905" y="352" text-anchor="middle" font-size="11" font-weight="700" class="acc">泊松拐点 72 Mpps</text>
+</svg>
