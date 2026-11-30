@@ -1,0 +1,14 @@
+[package]
+name = "mrv288"
+description = "MRV-288: ARM64 SEVL+LDXR+WFE on CN106 Normal-WB BAR4 (W=1 hardware wakeup, saturated TAD snoop wall, batched prod_idx, dc civac, and split NC-data/WB-prod)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
