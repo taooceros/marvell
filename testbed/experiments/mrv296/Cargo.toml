@@ -1,0 +1,17 @@
+[package]
+name = "mrv296"
+description = "MRV-296: CN106 eth0 RPM0 PCS loopback E2E latency"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+dpdk-sys.workspace = true
+mrv279 = { path = "../mrv279" }
+mrv282 = { path = "../mrv282" }
+mrv283 = { path = "../mrv283" }

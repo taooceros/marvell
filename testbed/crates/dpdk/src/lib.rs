@@ -1171,6 +1171,19 @@ impl<'e> Port<'e> {
         }
     }
 
+    /// Explicitly disable MAC/PCS loopback (`lpbk_mode = 0`) on a port before
+    /// closing. CN10K `cnxk_nix_configure()` only calls
+    /// `roc_nix_mac_loopback_enable()` during configure, not on `dev_close()`.
+    pub fn disable_loopback(&self) -> Result<()> {
+        unsafe {
+            let _ = sys::rte_eth_dev_stop(self.id);
+            check(
+                "dpdk_sys_eth_dev_configure_ex(lpbk=0)",
+                sys::dpdk_sys_eth_dev_configure_ex(self.id, 1, 1, 1500, 0, 0, 0),
+            )
+        }
+    }
+
     pub fn dev_start(&self) -> Result<()> {
         check("rte_eth_dev_start", unsafe { sys::rte_eth_dev_start(self.id) })
     }
