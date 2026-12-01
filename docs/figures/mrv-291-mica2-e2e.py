@@ -256,11 +256,13 @@ def main():
             ylo.append(lo)
             yhi.append(hi)
             max_y = max(max_y, ym + hi)
-        ax.errorbar(xs, ys, yerr=[ylo, yhi], color=col, marker=mk, markersize=6.2,
-                    linewidth=2.1, linestyle=ls, capsize=3, label=lbl, zorder=5)
-        if xs:
-            ax.annotate(f"{ys[-1]:.1f}µs", (xs[-1], ys[-1]), xytext=(4, 4), textcoords="offset points",
-                        fontsize=7.7, fontweight="bold", color=col)
+        ax.plot(xs, ys, color=col, marker=mk, markersize=6.2,
+                linewidth=2.1, linestyle=ls, label=lbl, zorder=5)
+        in_pts = [(x, y) for x, y in zip(xs, ys) if y <= 115.0]
+        if in_pts:
+            lx, ly = in_pts[-1]
+            ax.annotate(f"{ly:.1f}µs", (lx, ly), xytext=(4, 4), textcoords="offset points",
+                        fontsize=7.6, fontweight="bold", color=col)
 
     ax.axhline(w1_dp, color="#0f766e", linestyle=":", linewidth=1.2, alpha=0.8)
     ax.text(44.5, w1_dp + 0.6, f"W=1 DirectPush {w1_dp:.2f}µs", ha="right", va="bottom", fontsize=7.5, color="#0f766e", fontweight="bold")
@@ -274,9 +276,10 @@ def main():
     ax.set_title("C. MICA2 tiny 开环泊松负载-尾延迟拐点", fontsize=10.5, fontweight="bold")
     ax.legend(loc="upper left", fontsize=7.6, frameon=True, framealpha=0.92)
 
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
     fig.suptitle(
         "MRV-291: 原生以太网新底座回灌上游零改 MICA2 (CN106 + mercury 100GbE, n=3 中位数, 0 错误)",
-        fontsize=12.0, fontweight="bold", y=1.01,
+        fontsize=12.0, fontweight="bold", y=0.98,
     )
     png = mrvplot.save(fig, "mrv-291-mica2-e2e")
     print("Saved", png)

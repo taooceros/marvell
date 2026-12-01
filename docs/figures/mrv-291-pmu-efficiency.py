@@ -110,7 +110,8 @@ def main():
     ax = axes[1]
     exl_items = [
         ("MICA2 tiny\nSDP H=4",    med(grp, ("g1_mica_sat", "mica2", "tiny",  "uniform", "sdp_4",     4, 1024, "off", 0.0), exl_fn), "#64748b"),
-        ("MRV-281\nRoCEv2 H=1",    s281["split_1_1|mrv275_sg2_u8|tiny|closed|1|4|512|0.0"]["tad_exlmn_per_rpc_med"],              "#d97706"),
+        ("MC get8\nSDP H=4",       med(grp, ("g2_mc_sat",   "mc",    "get8",  "uniform", "sdp_4",     4, 1024, "off", 0.0), exl_fn), "#94a3b8"),
+        ("MC get128\nSDP H=4",     med(grp, ("g2_mc_sat",   "mc",    "get128","uniform", "sdp_4",     4, 1024, "off", 0.0), exl_fn), "#475569"),
         ("MICA2 tiny\nDP H=1",     med(grp, ("g1_mica_sat", "mica2", "tiny",  "uniform", "split_1_1", 1,  512, "on",  0.0), exl_fn), "#0f766e"),
         ("MICA2 tiny\nDP H=8",     med(grp, ("g1_mica_sat", "mica2", "tiny",  "uniform", "split_4_2", 8, 2048, "on",  0.0), exl_fn), "#14b8a6"),
         ("MC get8\nDP H=16",       med(grp, ("g2_mc_sat",   "mc",    "get8",  "uniform", "split_4_2", 16,2048, "on",  0.0), exl_fn), "#0284c7"),
@@ -173,9 +174,10 @@ def main():
     ax.set_title("C. 零写回 BAR4 写行与双向信用近零代价", fontsize=10.3, fontweight="bold")
     ax.legend(loc="upper left", fontsize=7.6, frameon=True, framealpha=0.92)
 
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
     fig.suptitle(
         "MRV-291: 主机微架构与 CN106 片上 TAD 硬件 PMU 归因 (全组 100.0% 非复用采样, DDIO 命中 ≥99.9%)",
-        fontsize=11.8, fontweight="bold", y=1.01,
+        fontsize=11.8, fontweight="bold", y=0.98,
     )
     png = mrvplot.save(fig, "mrv-291-pmu-efficiency")
     print("Saved", png)

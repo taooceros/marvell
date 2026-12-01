@@ -1,6 +1,6 @@
 {
-  "ts": 1796082113.5576637,
-  "restore_out": "restored: []\n\tSpeed: 100000Mb/s\n\tLink detected: yes\nPING 10.10.100.1 (10.10.100.1) 56(84) bytes of data.\n64 bytes from 10.10.100.1: icmp_seq=1 ttl=64 time=0.382 ms\n64 bytes from 10.10.100.1: icmp_seq=2 ttl=64 time=0.165 ms\n64 bytes from 10.10.100.1: icmp_seq=3 ttl=64 time=0.155 ms\n\n--- 10.10.100.1 ping statistics ---\n3 packets transmitted, 3 received, 0% packet loss, time 2043ms\nrtt min/avg/max/mdev = 0.155/0.234/0.382/0.104 ms\n\n\n\n\n\n\n\n\n\n\n\n\n",
+  "ts": 1796091590.5302408,
+  "restore_out": "restored: []\n\tSpeed: 100000Mb/s\n\tLink detected: yes\nPING 10.10.100.1 (10.10.100.1) 56(84) bytes of data.\n64 bytes from 10.10.100.1: icmp_seq=1 ttl=64 time=0.485 ms\n64 bytes from 10.10.100.1: icmp_seq=2 ttl=64 time=0.207 ms\n64 bytes from 10.10.100.1: icmp_seq=3 ttl=64 time=0.196 ms\n\n--- 10.10.100.1 ping statistics ---\n3 packets transmitted, 3 received, 0% packet loss, time 2056ms\nrtt min/avg/max/mdev = 0.196/0.296/0.485/0.133 ms\n\n\n\n\n\n\n\n\n\n\n\n\n",
   "edac_t0": {
     "host": {
       "mc0/ce_count": 0,

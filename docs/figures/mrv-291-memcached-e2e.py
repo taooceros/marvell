@@ -229,19 +229,20 @@ def main():
             y99.append(m9); l99.append(lo); h99.append(hi)
             y50.append(med_err(grp, k, p50_fn)[0])
             max_y = max(max_y, m9 + hi)
-        ax.errorbar(xs, y99, yerr=[l99, h99], color=col, marker=mk, markersize=6.4,
-                    linewidth=2.2, linestyle=ls, capsize=3, label=lbl_p99, zorder=5)
+        ax.plot(xs, y99, color=col, marker=mk, markersize=6.4,
+                linewidth=2.2, linestyle=ls, label=lbl_p99, zorder=5)
         ax.plot(xs, y50, color=col, marker=mk, markersize=4.5, linewidth=1.3,
                 linestyle=":", alpha=0.8, label=lbl_p50, zorder=4)
-        if xs:
-            ax.annotate(f"{y99[-1]:.1f}µs", (xs[-1], y99[-1]), xytext=(4, 4), textcoords="offset points",
-                        fontsize=7.9, fontweight="bold", color=col)
+        in_pts = [(x, y) for x, y in zip(xs, y99) if y <= 115.0]
+        if in_pts:
+            lx, ly = in_pts[-1]
+            ax.annotate(f"{ly:.1f}µs", (lx, ly), xytext=(-6, 6), textcoords="offset points",
+                        ha="right", fontsize=7.8, fontweight="bold", color=col)
 
     ax.axhline(w1_dp_g8, color="#0f766e", linestyle=":", linewidth=1.1, alpha=0.75)
-    ax.text(14.8, w1_dp_g8 + 0.5, f"W=1 DP {w1_dp_g8:.2f}µs", ha="right", va="bottom", fontsize=7.5, color="#0f766e", fontweight="bold")
+    ax.text(0.3, w1_dp_g8 - 0.8, f"W=1 DP {w1_dp_g8:.2f}µs", ha="left", va="top", fontsize=7.4, color="#0f766e", fontweight="bold")
     ax.axhline(w1_sdp_g8, color="#64748b", linestyle=":", linewidth=1.1, alpha=0.75)
-    ax.text(14.8, w1_sdp_g8 + 0.5, f"W=1 SDP {w1_sdp_g8:.2f}µs", ha="right", va="bottom", fontsize=7.5, color="#475569")
-
+    ax.text(0.3, w1_sdp_g8 + 0.8, f"W=1 SDP {w1_sdp_g8:.2f}µs", ha="left", va="bottom", fontsize=7.4, color="#475569")
     ax.set_xlabel("实测吞吐 (Mops/s, 开环泊松到达)", fontsize=9.8)
     ax.set_ylabel("端到端延迟 (µs)", fontsize=9.8)
     ax.set_xlim(0, 15.8)
@@ -249,9 +250,10 @@ def main():
     ax.set_title("C. Memcached get8 (H=4) 开环泊松负载-尾延迟", fontsize=10.5, fontweight="bold")
     ax.legend(loc="upper left", fontsize=7.5, frameon=True, framealpha=0.92)
 
+    fig.tight_layout(rect=[0, 0, 1, 0.93])
     fig.suptitle(
         "MRV-291: 原生以太网新底座回灌上游零改 Memcached 1.6.45 (CN106 + mercury 100GbE, n=3 中位数, 0 错误)",
-        fontsize=12.0, fontweight="bold", y=1.01,
+        fontsize=12.0, fontweight="bold", y=0.98,
     )
     png = mrvplot.save(fig, "mrv-291-memcached-e2e")
     print("Saved", png)
