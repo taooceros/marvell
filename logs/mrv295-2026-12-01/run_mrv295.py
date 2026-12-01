@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""MRV-295 experiment driver: Fence-free MOVDIR64B vs CN106 DPI DMA packet-size crossover."""
+"""MRV-295 experiment driver (v2: card-de-bottlenecked 4C u4 MLP=4 polling + 256 DMA inflight)."""
 
 import json
-import os
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 BIN = "/home/hongtao/dev/marvell-mrv295/testbed/target/release/mrv295_host"
 OUT_DIR = Path("/home/hongtao/dev/marvell-mrv295/logs/mrv295-2026-12-01")
-OUT_JSONL = OUT_DIR / "runs.jsonl"
+OUT_JSONL = OUT_DIR / "runs_v2.jsonl"
 
 
 def odd_slots(target_bytes: int, msg_bytes: int, cores: int = 4) -> int:
@@ -21,7 +19,7 @@ def odd_slots(target_bytes: int, msg_bytes: int, cores: int = 4) -> int:
 
 
 def run_one(tag: str, rep: int, mode: str, work_mode: str, msg_bytes: int,
-            card_cores: int = 4, pool_slots: int = 127, use_sfence: bool = False,
+            card_cores: int = 4, pool_slots: int = 255, use_sfence: bool = False,
             warmup_ms: int = 200, duration_ms: int = 600) -> dict:
     cmd = [
         BIN,
@@ -71,9 +69,10 @@ def main():
         print("=== Sweep 1: Oneway packet-size crossover (4 modes x 11 sizes x 3 reps) ===", flush=True)
         for rep in range(3):
             for sz in sizes_ow:
+                ps_l2 = 255 if sz <= 1024 else 127
                 for mode in modes:
                     rec = run_one("sweep_oneway_l2", rep, mode, "oneway", sz,
-                                  card_cores=4, pool_slots=127, warmup_ms=200, duration_ms=600)
+                                  card_cores=4, pool_slots=ps_l2, warmup_ms=200, duration_ms=600)
                     f.write(json.dumps(rec) + "\n")
                     f.flush()
                     total += 1
@@ -110,9 +109,10 @@ def main():
         print("=== Sweep 4: SFENCE control (2 modes x 4 sizes x 2 reps) ===", flush=True)
         for rep in range(2):
             for sz in [64, 256, 1024, 4096]:
+                ps_l2 = 255 if sz <= 1024 else 127
                 for mode in ["push-gen", "dma-write"]:
                     rec = run_one("sfence_ctrl", rep, mode, "oneway", sz,
-                                  card_cores=4, pool_slots=127, use_sfence=True,
+                                  card_cores=4, pool_slots=ps_l2, use_sfence=True,
                                   warmup_ms=200, duration_ms=500)
                     f.write(json.dumps(rec) + "\n")
                     f.flush()

@@ -9,7 +9,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from mrvplot import save
 
-LOG = Path(__file__).resolve().parents[2] / "logs" / "mrv295-2026-12-01" / "runs.jsonl"
+LOG = Path(__file__).resolve().parents[2] / "logs" / "mrv295-2026-12-01" / "runs_v2.jsonl"
 
 
 def load_runs():
@@ -43,6 +43,7 @@ def main():
         "push-gen": "#1f77b4",
         "push-mem": "#17becf",
         "dma-write": "#d62728",
+        "dma-write-l3": "#ff7f0e",
         "dma-write-dram": "#8c1d18",
         "dma-zerocopy": "#2ca02c",
     }
@@ -57,6 +58,11 @@ def main():
     ]:
         xs, ys = med_by(rows, "sweep_oneway_l2", mode, "gbs")
         ax.plot(xs, ys, ls=ls, marker=mk, ms=5, lw=2.0, color=colors[mode], label=label)
+
+    xs_l3, ys_l3 = med_by(rows, "pool_llc16m", "dma-write", "gbs")
+    if xs_l3:
+        ax.plot(xs_l3, ys_l3, ls=":", marker="P", ms=6, lw=1.8, color=colors["dma-write-l3"],
+                label="写 L3 热池 (16 MiB) + DMA")
 
     xs_d, ys_d = med_by(rows, "pool_dram96m", "dma-write", "gbs")
     if xs_d:
@@ -82,6 +88,11 @@ def main():
     ]:
         xs, ys = med_by(rows, "sweep_oneway_l2", mode, "busy_ns_per_pkt")
         ax.plot(xs, ys, ls=ls, marker=mk, ms=5, lw=2.0, color=colors[mode], label=label)
+
+    xs_l3, ys_l3 = med_by(rows, "pool_llc16m", "dma-write", "busy_ns_per_pkt")
+    if xs_l3:
+        ax.plot(xs_l3, ys_l3, ls=":", marker="P", ms=6, lw=1.8, color=colors["dma-write-l3"],
+                label="写 L3 热池 (16 MiB) + DMA")
 
     xs_d, ys_d = med_by(rows, "pool_dram96m", "dma-write", "busy_ns_per_pkt")
     if xs_d:
@@ -119,9 +130,9 @@ def main():
     ax.legend(fontsize=7.8, loc="lower right", frameon=True)
 
     fig.suptitle(
-        "MRV-295：无 SFENCE 下 MOVDIR64B 直推 vs 写内存/零拷贝 DPI DMA 全包长交叉点"
-        "（saturn cpu40 3.9 GHz, Uncore 2.2 GHz, CN106 4×DPI VF, 全部 bad=torn=stale=0）",
-        fontsize=10.5,
+        "MRV-295 (v2 卡侧 u4 去瓶颈)：无 SFENCE 下 MOVDIR64B 直推 vs 写内存/零拷贝 DPI DMA 全包长交叉点"
+        "（saturn cpu40 3.9 GHz, Uncore 2.2 GHz, CN106 4C u4 + 4×DPI VF, 全部 bad=torn=stale=0）",
+        fontsize=10.2,
         y=0.98,
     )
     fig.tight_layout(rect=[0, 0, 1, 0.93])

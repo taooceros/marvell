@@ -429,11 +429,13 @@ mod imp {
         let mut lane_seq = [1u64; MAX_CARD_CORES];
         let mut lane_cons = [0u64; MAX_CARD_CORES];
         let mut scratch = [Line64::default(); 8];
-        let mut lat_samples: Vec<u64> = Vec::with_capacity(if args.work_mode == WorkMode::Closed {
-            MAX_LAT_SAMPLES
+        let mut lat_samples: Vec<u64> = if args.work_mode == WorkMode::Closed {
+            let mut v = vec![0u64; MAX_LAT_SAMPLES];
+            v.clear();
+            v
         } else {
-            0
-        });
+            Vec::new()
+        };
 
         let mut host_bad_replies = 0u64;
         let mut host_lost = 0u64;

@@ -6,6 +6,7 @@ pub const SLOT_BYTES: usize = 4 << 20;
 pub const MAX_CARD_CORES: usize = 4;
 
 /// Per-card-core BAR4 sub-ring byte budget (`4 * 512 KiB = 2 MiB`, well below `READY_OFFSET`).
+/// At 4 KiB this gives 128 slots/core (`lane_win = 64 > credit_step = 32`, zero stop-and-wait).
 pub const BAR4_LANE_BYTES: usize = 512 * 1024;
 /// Descriptor ring slots per card core for DMA modes (`4096 * 64 B = 256 KiB <= 512 KiB`).
 pub const DMA_DESC_SLOTS: usize = 4096;

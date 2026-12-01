@@ -56,9 +56,9 @@ mod imp {
     const WORK_ONEWAY: u64 = 0;
     const WORK_CLOSED: u64 = 1;
 
-    const DMA_RING_SLOTS: usize = 256;
+    const DMA_RING_SLOTS: usize = 512;
     const DMA_RING_MASK: usize = DMA_RING_SLOTS - 1;
-    const MAX_DMA_INFLIGHT: usize = 128;
+    const MAX_DMA_INFLIGHT: usize = 256;
 
     #[derive(Parser, Debug)]
     struct Args {
@@ -437,6 +437,29 @@ mod imp {
                     let pkt_ptr = unsafe { lane_nc.add(slot * msg_bytes) };
 
                     if mode == MODE_PUSH_GEN {
+                        // Fast path: 4-packet u4 (MLP=4) pipelined MT_NORMAL_NC polling for 64 B oneway
+                        if work_mode == WORK_ONEWAY && n_lines == 1 && (slot & 3) == 0 {
+                            let ws = unsafe { load_4x64b_ldpq(pkt_ptr) };
+                            let mut hit = 0u64;
+                            for i in 0..4usize {
+                                if Line64::verify_dynamic(&ws[i], next_seq + i as u64, 0) {
+                                    hit += 1;
+                                } else {
+                                    break;
+                                }
+                            }
+                            if hit > 0 {
+                                local_done += hit;
+                                next_seq += hit;
+                                if local_done - last_cred >= credit_step {
+                                    last_cred = local_done;
+                                    let cc = CreditCell::new(local_done, local_bad);
+                                    let words: [u64; 8] = unsafe { std::mem::transmute(cc) };
+                                    unsafe { write_cell_wc(credit_dst, &words) };
+                                }
+                            }
+                            continue;
+                        }
                         // Poll trigger line (last line L-1) first so lines 0..L-2 have likely landed.
                         let trigger_idx = (n_lines - 1) as u64;
                         let trig_w = unsafe { load_64b_ldpq(pkt_ptr.add((n_lines - 1) * 64)) };
@@ -527,6 +550,28 @@ mod imp {
                         next_seq += 1;
                     } else {
                         // MODE_PUSH_MEM: host sends lines 1..L-1 first, line 0 LAST.
+                        if work_mode == WORK_ONEWAY && n_lines == 1 && (slot & 3) == 0 {
+                            let ws = unsafe { load_4x64b_ldpq(pkt_ptr) };
+                            let mut hit = 0u64;
+                            for i in 0..4usize {
+                                if Line64::verify_push_mem_head(&ws[i], next_seq + i as u64).is_some() {
+                                    hit += 1;
+                                } else {
+                                    break;
+                                }
+                            }
+                            if hit > 0 {
+                                local_done += hit;
+                                next_seq += hit;
+                                if local_done - last_cred >= credit_step {
+                                    last_cred = local_done;
+                                    let cc = CreditCell::new(local_done, local_bad);
+                                    let words: [u64; 8] = unsafe { std::mem::transmute(cc) };
+                                    unsafe { write_cell_wc(credit_dst, &words) };
+                                }
+                            }
+                            continue;
+                        }
                         let head_w = unsafe { load_64b_ldpq(pkt_ptr) };
                         let Some(slot_idx) = Line64::verify_push_mem_head(&head_w, next_seq) else {
                             continue;
@@ -613,10 +658,47 @@ mod imp {
                 let mut tail_idx = 0usize; // next submission index
 
                 while sh.active.load(Ordering::Relaxed) && !sh.stop.load(Ordering::Relaxed) {
-                    // 1. Poll up to 16 BAR4 descriptors and enqueue DPI FromHost DMAs
+                    // 1. Poll up to 32 BAR4 descriptors (using u4 MLP=4 in oneway mode!) and enqueue DPI DMAs
                     let mut queued = 0usize;
                     while (tail_idx.wrapping_sub(head_idx)) < MAX_DMA_INFLIGHT && queued < 16 {
                         let dslot = ((rx_seq - 1) as usize) & desc_mask;
+                        if work_mode == WORK_ONEWAY
+                            && (dslot & 3) == 0
+                            && (tail_idx.wrapping_sub(head_idx)) + 4 <= MAX_DMA_INFLIGHT
+                            && queued + 4 <= 16
+                        {
+                            let ws = unsafe { load_4x64b_ldpq(lane_nc.add(dslot * 64)) };
+                            let mut batch_ok = 0usize;
+                            for i in 0..4usize {
+                                let desc = DmaDesc::from_words(ws[i]);
+                                if !desc.verify(rx_seq) {
+                                    break;
+                                }
+                                let buf_slot = tail_idx & DMA_RING_MASK;
+                                let dst_iova = wa.dma_buf_iova + (buf_slot * MAX_MSG_BYTES) as u64;
+                                let rc = unsafe {
+                                    ffi::rte_dma_copy(vf, 0, desc.host_iova, dst_iova, msg_bytes as u32, 0)
+                                };
+                                if rc < 0 {
+                                    break;
+                                }
+                                dma_ring[buf_slot] = DmaInflight {
+                                    seq: desc.seq,
+                                    tsc: desc.tsc,
+                                    slot_idx: desc.slot_idx,
+                                    buf_slot,
+                                    zerocopy: (desc.flags & 1) != 0,
+                                };
+                                tail_idx = tail_idx.wrapping_add(1);
+                                rx_seq += 1;
+                                queued += 1;
+                                batch_ok += 1;
+                            }
+                            if batch_ok < 4 {
+                                break;
+                            }
+                            continue;
+                        }
                         let w = unsafe { load_64b_ldpq(lane_nc.add(dslot * 64)) };
                         let desc = DmaDesc::from_words(w);
                         if !desc.verify(rx_seq) {
@@ -946,7 +1028,7 @@ mod imp {
                                     let bytes = parts[2].parse::<usize>().unwrap_or(0);
                                     let base = iova & !(OUTBOUND_REGION_BYTES - 1);
                                     let map_off = (iova - base) as usize;
-                                    // Map only [0..2 MiB) of host memzone for replies + credits!
+                                    // Map only [0..2 MiB) of host memzone for 4x reply rings + credits!
                                     let map_len = bytes.min(2 << 20);
                                     let mut ow = out_wins_mtx.lock().unwrap();
                                     let mut err_s = None;
