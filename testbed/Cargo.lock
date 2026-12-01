@@ -781,6 +781,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "mrv292"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "ctrlc",
+ "dpdk",
+ "dpdk-sys",
+ "libc",
+ "mrv195",
+ "mrv279",
+ "mrv282",
+ "mrv283",
+ "mrv284",
+ "mrv285",
+ "mrv290",
+ "testbed",
+]
+
+[[package]]
 name = "mrv295"
 version = "0.1.0"
 dependencies = [

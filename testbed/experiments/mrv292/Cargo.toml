@@ -1,0 +1,21 @@
+[package]
+name = "mrv292"
+description = "MRV-292: 256B tail252 zero-NC-strb and S3d-S3l adaptive zero-tax switch"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+dpdk-sys.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
+mrv195 = { path = "../mrv195" }
+mrv279 = { path = "../mrv279" }
+mrv282 = { path = "../mrv282" }
+mrv283 = { path = "../mrv283" }
+mrv284 = { path = "../mrv284" }
+mrv285 = { path = "../mrv285" }
+mrv290 = { path = "../mrv290" }
