@@ -1,0 +1,16 @@
+[package]
+name = "mrv297"
+version = "0.1.0"
+edition = "2024"
+description = "MRV-297: Receiver-Side Batching (Fig 1 Offered-Load Sweep, Bimodal RPC, Zipf Chained Lock Tx)"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+ctrlc = { version = "3", features = ["termination"] }
+dpdk = { path = "../../crates/dpdk" }
+dpdk-sys = { path = "../../crates/dpdk-sys" }
+libc = "0.2"
+mrv195 = { path = "../mrv195" }
+mrv279 = { path = "../mrv279" }
+mrv282 = { path = "../mrv282" }
+testbed = { path = "../../crates/testbed" }
