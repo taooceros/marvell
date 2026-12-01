@@ -56,7 +56,7 @@ mod imp {
     use testbed::rt::{PageFaults, lock_all_memory};
     use testbed::swap_macs;
 
-    const CTRL_CPU: usize = 56;
+    const CTRL_CPU: usize = 60;
     const MRV206_MC_MAX_IOVS: usize = 8;
     const MRV206_MC_MAX_UDP_DGRAMS: usize = 4;
 
@@ -131,6 +131,13 @@ mod imp {
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+    enum SdpArch {
+        BatchEnd,
+        PerThreadB1,
+        MpscAgg,
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
     enum McProfile {
         V8,
         V128,
@@ -182,6 +189,12 @@ mod imp {
         sdp_pay_bytes: usize,
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         pmu: bool,
+        #[arg(long, value_enum, default_value_t = SdpArch::BatchEnd)]
+        sdp_arch: SdpArch,
+        #[arg(long, default_value_t = 1)]
+        agg_cores: usize,
+        #[arg(long)]
+        immediate_push: bool,
     }
 
     fn populate_memcached(prof: McProfile, num_keys: usize) -> Result<(), Box<dyn Error>> {
@@ -494,6 +507,7 @@ mod imp {
         bad: u64,
         torn: u64,
         tx_drops: u64,
+        tx_doorbells: u64,
         bar4_lines_written: u64,
         host_tx_credit_stalls: u64,
         host_rx_credit_writes: u64,
@@ -524,6 +538,7 @@ mod imp {
             self.bad += o.bad;
             self.torn += o.torn;
             self.tx_drops += o.tx_drops;
+            self.tx_doorbells += o.tx_doorbells;
             self.bar4_lines_written += o.bar4_lines_written;
             self.host_tx_credit_stalls += o.host_tx_credit_stalls;
             self.host_rx_credit_writes += o.host_rx_credit_writes;
@@ -545,10 +560,15 @@ mod imp {
                 0.0
             };
             let ms = &self.mc_stats;
+            let avg_tx_b = if self.tx_doorbells > 0 {
+                self.tx_rpcs as f64 / self.tx_doorbells as f64
+            } else {
+                0.0
+            };
             format!(
                 "{{\"mc_version\":\"{}\",\"dt_s\":{:.6},\"rx_rpcs\":{},\"tx_rpcs\":{},\"mrps\":{:.6},\
                  \"get_rpcs\":{},\"set_rpcs\":{},\"mc_misses\":{},\"mc_errors\":{},\
-                 \"bad\":{},\"torn\":{},\"tx_drops\":{},\"bar4_lines\":{},\
+                 \"bad\":{},\"torn\":{},\"tx_drops\":{},\"tx_doorbells\":{},\"avg_tx_b\":{:.3},\"bar4_lines\":{},\
                  \"host_tx_credit_stalls\":{},\"host_rx_credit_writes\":{},\"bar4_credit_reloads\":{},\
                  \"empty_polls\":{},\"busy_polls\":{},\"busy_ns_per_req\":{:.2},\"active_busy_pct\":{:.2},\
                  \"page_faults\":{},\"minor_pf\":{},\"major_pf\":{},\
@@ -556,7 +576,7 @@ mod imp {
                  \"evictions\":{},\"curr_items\":{}}},\"pmu\":{}}}",
                 mc_ver, self.dt_s, self.rx_rpcs, self.tx_rpcs, mrps,
                 self.get_rpcs, self.set_rpcs, self.mc_misses, self.mc_errors,
-                self.bad, self.torn, self.tx_drops, self.bar4_lines_written,
+                self.bad, self.torn, self.tx_drops, self.tx_doorbells, avg_tx_b, self.bar4_lines_written,
                 self.host_tx_credit_stalls, self.host_rx_credit_writes, self.bar4_credit_reloads,
                 self.empty_polls, self.busy_polls, busy_ns, busy_pct,
                 self.page_faults, self.minor_pf, self.major_pf,
@@ -575,6 +595,7 @@ mod imp {
         cmd_lock: Mutex<()>,
         reset_prof: Mutex<Option<McProfile>>,
         snap: Mutex<HostStats>,
+        agg_tx_doorbells: AtomicU64,
     }
 
     impl Coord {
@@ -588,6 +609,7 @@ mod imp {
                 cmd_lock: Mutex::new(()),
                 reset_prof: Mutex::new(None),
                 snap: Mutex::new(HostStats::default()),
+                agg_tx_doorbells: AtomicU64::new(0),
             }
         }
         fn call(&self, cmd: u64, prof: Option<McProfile>) -> Option<HostStats> {
@@ -607,6 +629,84 @@ mod imp {
             } else {
                 Some(HostStats::default())
             }
+        }
+    }
+
+    #[repr(align(64))]
+    struct CachePadded<T>(T);
+
+    struct SpinLock<T> {
+        locked: CachePadded<AtomicBool>,
+        val: std::cell::UnsafeCell<T>,
+    }
+    unsafe impl<T: Send> Sync for SpinLock<T> {}
+    unsafe impl<T: Send> Send for SpinLock<T> {}
+    impl<T> SpinLock<T> {
+        fn new(v: T) -> Self {
+            Self {
+                locked: CachePadded(AtomicBool::new(false)),
+                val: std::cell::UnsafeCell::new(v),
+            }
+        }
+        #[inline(always)]
+        fn with<R>(&self, f: impl FnOnce(&mut T) -> R) -> R {
+            while self.locked.0.compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+                while self.locked.0.load(Ordering::Relaxed) {
+                    std::hint::spin_loop();
+                }
+            }
+            let r = f(unsafe { &mut *self.val.get() });
+            self.locked.0.store(false, Ordering::Release);
+            r
+        }
+    }
+
+    struct SpscRing<T, const N: usize> {
+        head: CachePadded<AtomicUsize>,
+        tail: CachePadded<AtomicUsize>,
+        buf: Box<[std::cell::UnsafeCell<std::mem::MaybeUninit<T>>]>,
+    }
+    unsafe impl<T: Send, const N: usize> Sync for SpscRing<T, N> {}
+    unsafe impl<T: Send, const N: usize> Send for SpscRing<T, N> {}
+    impl<T, const N: usize> SpscRing<T, N> {
+        fn new() -> Self {
+            debug_assert!(N.is_power_of_two());
+            let mut v = Vec::with_capacity(N);
+            for _ in 0..N {
+                v.push(std::cell::UnsafeCell::new(std::mem::MaybeUninit::uninit()));
+            }
+            Self {
+                head: CachePadded(AtomicUsize::new(0)),
+                tail: CachePadded(AtomicUsize::new(0)),
+                buf: v.into_boxed_slice(),
+            }
+        }
+        #[inline(always)]
+        fn try_push(&self, item: T) -> Result<(), T> {
+            let h = self.head.0.load(Ordering::Relaxed);
+            let t = self.tail.0.load(Ordering::Acquire);
+            if h.wrapping_sub(t) >= N {
+                return Err(item);
+            }
+            unsafe { (*self.buf[h & (N - 1)].get()).write(item) };
+            self.head.0.store(h.wrapping_add(1), Ordering::Release);
+            Ok(())
+        }
+        #[inline(always)]
+        fn try_pop(&self) -> Option<T> {
+            let t = self.tail.0.load(Ordering::Relaxed);
+            let h = self.head.0.load(Ordering::Acquire);
+            if h == t {
+                return None;
+            }
+            let item = unsafe { (*self.buf[t & (N - 1)].get()).assume_init_read() };
+            self.tail.0.store(t.wrapping_add(1), Ordering::Release);
+            Some(item)
+        }
+    }
+    impl<T, const N: usize> Drop for SpscRing<T, N> {
+        fn drop(&mut self) {
+            while self.try_pop().is_some() {}
         }
     }
 
@@ -669,10 +769,15 @@ mod imp {
         let socket = Port::socket_of(&eal, 0);
 
         let n_sdp_q = if args.mode == Mode::Sdp { args.sdp_queues.max(1) } else { 1 };
-        let host_cores = if args.mode == Mode::Sdp {
+        let host_cores = if args.mode == Mode::Sdp && args.sdp_arch == SdpArch::BatchEnd {
             args.host_cores.clamp(1, n_sdp_q as usize)
         } else {
             args.host_cores.clamp(1, MAX_LANES)
+        };
+        let agg_cores = if args.mode == Mode::Sdp && args.sdp_arch == SdpArch::MpscAgg {
+            args.agg_cores.clamp(1, n_sdp_q as usize)
+        } else {
+            0
         };
 
         let mc_rc = unsafe {
@@ -712,7 +817,8 @@ mod imp {
         let rx_desc = if args.mode == Mode::Sdp { args.sdp_rx_desc } else { 2048 };
         let tx_desc = if args.mode == Mode::Sdp { args.sdp_tx_desc } else { 2048 };
         let rx_pool_sz: u32 = if args.mode == Mode::Sdp {
-            ((n_sdp_q as u32) * (rx_desc as u32 + 512) + 1023).max(4095)
+            let extra = if args.sdp_arch == SdpArch::MpscAgg { (host_cores as u32) * 512 } else { 0 };
+            ((n_sdp_q as u32) * (rx_desc as u32 + 512) + extra + 1023).max(4095)
         } else {
             8192
         };
@@ -909,17 +1015,42 @@ mod imp {
             );
             let _ = std::io::stdout().flush();
 
+            let shared_qps: Vec<Arc<SpinLock<dpdk::QueuePair<'_, '_>>>> = if args.mode == Mode::Sdp && args.sdp_arch == SdpArch::PerThreadB1 {
+                all_qps.drain(..).map(|qp| Arc::new(SpinLock::new(qp))).collect()
+            } else {
+                Vec::new()
+            };
+            let mut agg_qps: Vec<Vec<dpdk::QueuePair<'_, '_>>> = (0..agg_cores).map(|_| Vec::new()).collect();
             let mut qps_per_worker: Vec<Vec<dpdk::QueuePair<'_, '_>>> = (0..host_cores).map(|_| Vec::new()).collect();
-            for (qi, qp) in all_qps.drain(..).enumerate() {
-                qps_per_worker[qi % host_cores].push(qp);
+            if args.mode == Mode::Sdp && args.sdp_arch == SdpArch::MpscAgg {
+                for (qi, qp) in all_qps.drain(..).enumerate() {
+                    agg_qps[qi % agg_cores].push(qp);
+                }
+            } else {
+                for (qi, qp) in all_qps.drain(..).enumerate() {
+                    qps_per_worker[qi % host_cores].push(qp);
+                }
             }
+            let to_workers: Vec<Arc<SpscRing<dpdk::Mbuf<'_>, 1024>>> = if agg_cores > 0 {
+                (0..host_cores).map(|_| Arc::new(SpscRing::new())).collect()
+            } else {
+                Vec::new()
+            };
+            let from_workers: Vec<Arc<SpscRing<dpdk::Mbuf<'_>, 1024>>> = if agg_cores > 0 {
+                (0..host_cores).map(|_| Arc::new(SpscRing::new())).collect()
+            } else {
+                Vec::new()
+            };
+            let sdp_arch = args.sdp_arch;
+            let immediate_push = args.immediate_push;
 
             let run_worker = |worker_idx: usize,
                               worker_cpu: usize,
                               my_rx_lanes: Vec<usize>,
                               tx_start: usize,
                               tx_end: usize,
-                              mut my_qps: Vec<dpdk::QueuePair<'_, '_>>|
+                              mut my_qps: Vec<dpdk::QueuePair<'_, '_>>,
+                              my_shared_qp: Option<Arc<SpinLock<dpdk::QueuePair<'_, '_>>>>|
              -> HostStats {
                 prefault_stack();
                 if worker_idx > 0 {
@@ -1010,6 +1141,7 @@ mod imp {
                                     }
                                 } else if cmd == 1 {
                                     unsafe { mrv206_mc_reset_stats() };
+                                    coord.agg_tx_doorbells.store(0, Ordering::Relaxed);
                                     flt_base = PageFaults::snapshot().unwrap_or_default();
                                     pmu_s0 = host_pmu.as_ref().map(|p| p.snapshot());
                                 } else {
@@ -1021,6 +1153,7 @@ mod imp {
                                             merged.add_from(&w);
                                         }
                                     }
+                                    merged.tx_doorbells += coord.agg_tx_doorbells.load(Ordering::Relaxed);
                                     unsafe { mrv206_mc_get_stats(&mut merged.mc_stats) };
                                     merged.pmu_json = match (host_pmu.as_ref(), pmu_s0.as_ref()) {
                                         (Some(p), Some(s0)) => {
@@ -1041,80 +1174,228 @@ mod imp {
                     }
 
                     match args.mode {
-                        Mode::Sdp => {
-                            let mut got_any = false;
-                            for qp in my_qps.iter_mut() {
-                                let t_busy0 = rdtsc();
-                                let n = dpdk::QueuePair::rx(qp, &mut rx_burst);
-                                if n == 0 {
-                                    continue;
-                                }
-                                got_any = true;
-                                rx_burst.drain_into(|mut pkt| {
-                                    let flen = pkt.data().len();
-                                    if flen < SDP_HDR_LEN + sdp_pay_bytes {
-                                        return;
+                        Mode::Sdp => match sdp_arch {
+                            SdpArch::BatchEnd => {
+                                let mut got_any = false;
+                                for qp in my_qps.iter_mut() {
+                                    let t_busy0 = rdtsc();
+                                    let n = dpdk::QueuePair::rx(qp, &mut rx_burst);
+                                    if n == 0 {
+                                        continue;
                                     }
-                                    let d = pkt.data();
-                                    if d[12] != 0x08 || d[13] != 0x00 || d[23] != 17
-                                        || u16::from_be_bytes([d[36], d[37]]) != SDP_UDP_DST_PORT
-                                    {
-                                        return;
-                                    }
-                                    let pay = &d[SDP_HDR_LEN..SDP_HDR_LEN + sdp_pay_bytes];
-                                    let w0 = u64::from_le_bytes(pay[0..8].try_into().unwrap());
-                                    let wt = u64::from_le_bytes(pay[sdp_tail_off..sdp_pay_bytes].try_into().unwrap());
-                                    if w0 == 0 || w0 != wt {
-                                        stats.torn += 1;
-                                        return;
-                                    }
-                                    let (mc_len, tid, _rss) = unpack_mc_rx_meta(w0);
-                                    if mc_len < 32 || 8 + mc_len > sdp_tail_off {
-                                        stats.bad += 1;
-                                        return;
-                                    }
-                                    stats.rx_rpcs += 1;
-                                    let rc = unsafe { mrv206_mc_exec_tid(mc_tid, pay.as_ptr().add(8), mc_len, &mut mc_reply) };
-                                    if rc != 0 {
-                                        stats.mc_errors += 1;
-                                        unsafe { mrv206_mc_release_tid(mc_tid) };
-                                        return;
-                                    }
-                                    if mc_reply.opcode == MC_CMD_GET { stats.get_rpcs += 1; } else if mc_reply.opcode == MC_CMD_SET { stats.set_rpcs += 1; }
-                                    if mc_reply.status == MC_STATUS_ENOENT { stats.mc_misses += 1; } else if mc_reply.status != MC_STATUS_OK { stats.mc_errors += 1; }
-                                    let resp_len = mc_reply.total_len as usize;
-                                    if 8 + resp_len > sdp_tail_off {
-                                        unsafe { mrv206_mc_release_tid(mc_tid) };
-                                        stats.tx_drops += 1;
-                                        return;
-                                    }
-                                    let out_w0 = pack_mc_rx_meta(resp_len as u16, tid, 0);
-                                    let data = pkt.data_mut();
-                                    swap_macs(data);
-                                    let out_pay = &mut data[SDP_HDR_LEN..SDP_HDR_LEN + sdp_pay_bytes];
-                                    out_pay[0..8].copy_from_slice(&out_w0.to_le_bytes());
-                                    copy_mc_reply_single(&mc_reply, &mut out_pay[8..8 + resp_len]);
-                                    out_pay[sdp_tail_off..sdp_pay_bytes].copy_from_slice(&out_w0.to_le_bytes());
-                                    unsafe { mrv206_mc_release_tid(mc_tid) };
-                                    if let Err(p_back) = tx_burst.push(pkt) {
-                                        while !tx_burst.is_empty() {
-                                            let _ = qp.tx(&mut tx_burst);
+                                    got_any = true;
+                                    rx_burst.drain_into(|mut pkt| {
+                                        let flen = pkt.data().len();
+                                        if flen < SDP_HDR_LEN + sdp_pay_bytes {
+                                            return;
                                         }
-                                        let _ = tx_burst.push(p_back);
+                                        let d = pkt.data();
+                                        if d[12] != 0x08 || d[13] != 0x00 || d[23] != 17
+                                            || u16::from_be_bytes([d[36], d[37]]) != SDP_UDP_DST_PORT
+                                        {
+                                            return;
+                                        }
+                                        let pay = &d[SDP_HDR_LEN..SDP_HDR_LEN + sdp_pay_bytes];
+                                        let w0 = u64::from_le_bytes(pay[0..8].try_into().unwrap());
+                                        let wt = u64::from_le_bytes(pay[sdp_tail_off..sdp_pay_bytes].try_into().unwrap());
+                                        if w0 == 0 || w0 != wt {
+                                            stats.torn += 1;
+                                            return;
+                                        }
+                                        let (mc_len, tid, _rss) = unpack_mc_rx_meta(w0);
+                                        if mc_len < 32 || 8 + mc_len > sdp_tail_off {
+                                            stats.bad += 1;
+                                            return;
+                                        }
+                                        stats.rx_rpcs += 1;
+                                        let rc = unsafe { mrv206_mc_exec_tid(mc_tid, pay.as_ptr().add(8), mc_len, &mut mc_reply) };
+                                        if rc != 0 {
+                                            stats.mc_errors += 1;
+                                            unsafe { mrv206_mc_release_tid(mc_tid) };
+                                            return;
+                                        }
+                                        if mc_reply.opcode == MC_CMD_GET { stats.get_rpcs += 1; } else if mc_reply.opcode == MC_CMD_SET { stats.set_rpcs += 1; }
+                                        if mc_reply.status == MC_STATUS_ENOENT { stats.mc_misses += 1; } else if mc_reply.status != MC_STATUS_OK { stats.mc_errors += 1; }
+                                        let resp_len = mc_reply.total_len as usize;
+                                        if 8 + resp_len > sdp_tail_off {
+                                            unsafe { mrv206_mc_release_tid(mc_tid) };
+                                            stats.tx_drops += 1;
+                                            return;
+                                        }
+                                        let out_w0 = pack_mc_rx_meta(resp_len as u16, tid, 0);
+                                        let data = pkt.data_mut();
+                                        swap_macs(data);
+                                        let out_pay = &mut data[SDP_HDR_LEN..SDP_HDR_LEN + sdp_pay_bytes];
+                                        out_pay[0..8].copy_from_slice(&out_w0.to_le_bytes());
+                                        copy_mc_reply_single(&mc_reply, &mut out_pay[8..8 + resp_len]);
+                                        out_pay[sdp_tail_off..sdp_pay_bytes].copy_from_slice(&out_w0.to_le_bytes());
+                                        unsafe { mrv206_mc_release_tid(mc_tid) };
+                                        if let Err(p_back) = tx_burst.push(pkt) {
+                                            while !tx_burst.is_empty() {
+                                                let sent = qp.tx(&mut tx_burst);
+                                                if sent > 0 { stats.tx_doorbells += 1; }
+                                            }
+                                            let _ = tx_burst.push(p_back);
+                                        }
+                                        stats.tx_rpcs += 1;
+                                    });
+                                    while !tx_burst.is_empty() {
+                                        let sent = qp.tx(&mut tx_burst);
+                                        if sent > 0 {
+                                            stats.tx_doorbells += 1;
+                                        } else {
+                                            std::hint::spin_loop();
+                                        }
                                     }
-                                    stats.tx_rpcs += 1;
-                                });
-                                while !tx_burst.is_empty() {
-                                    if qp.tx(&mut tx_burst) == 0 {
-                                        std::hint::spin_loop();
-                                    }
+                                    stats.busy_tsc += rdtsc().wrapping_sub(t_busy0);
                                 }
-                                stats.busy_tsc += rdtsc().wrapping_sub(t_busy0);
+                                if got_any {
+                                    stats.busy_polls += 1;
+                                } else {
+                                    stats.empty_polls += 1;
+                                }
                             }
-                            if got_any {
-                                stats.busy_polls += 1;
-                            } else {
-                                stats.empty_polls += 1;
+                            SdpArch::PerThreadB1 => {
+                                let qp_lock = my_shared_qp.as_ref().unwrap();
+                                let mut rx1 = Burst::<1>::new();
+                                let t_busy0 = rdtsc();
+                                let n = qp_lock.with(|qp| dpdk::QueuePair::rx(qp, &mut rx1));
+                                if n == 0 {
+                                    stats.empty_polls += 1;
+                                } else {
+                                    let mut tx1 = Burst::<1>::new();
+                                    rx1.drain_into(|mut pkt| {
+                                        let flen = pkt.data().len();
+                                        if flen < SDP_HDR_LEN + sdp_pay_bytes {
+                                            return;
+                                        }
+                                        let d = pkt.data();
+                                        if d[12] != 0x08 || d[13] != 0x00 || d[23] != 17
+                                            || u16::from_be_bytes([d[36], d[37]]) != SDP_UDP_DST_PORT
+                                        {
+                                            return;
+                                        }
+                                        let pay = &d[SDP_HDR_LEN..SDP_HDR_LEN + sdp_pay_bytes];
+                                        let w0 = u64::from_le_bytes(pay[0..8].try_into().unwrap());
+                                        let wt = u64::from_le_bytes(pay[sdp_tail_off..sdp_pay_bytes].try_into().unwrap());
+                                        if w0 == 0 || w0 != wt {
+                                            stats.torn += 1;
+                                            return;
+                                        }
+                                        let (mc_len, tid, _rss) = unpack_mc_rx_meta(w0);
+                                        if mc_len < 32 || 8 + mc_len > sdp_tail_off {
+                                            stats.bad += 1;
+                                            return;
+                                        }
+                                        stats.rx_rpcs += 1;
+                                        let rc = unsafe { mrv206_mc_exec_tid(mc_tid, pay.as_ptr().add(8), mc_len, &mut mc_reply) };
+                                        if rc != 0 {
+                                            stats.mc_errors += 1;
+                                            unsafe { mrv206_mc_release_tid(mc_tid) };
+                                            return;
+                                        }
+                                        if mc_reply.opcode == MC_CMD_GET { stats.get_rpcs += 1; } else if mc_reply.opcode == MC_CMD_SET { stats.set_rpcs += 1; }
+                                        if mc_reply.status == MC_STATUS_ENOENT { stats.mc_misses += 1; } else if mc_reply.status != MC_STATUS_OK { stats.mc_errors += 1; }
+                                        let resp_len = mc_reply.total_len as usize;
+                                        if 8 + resp_len > sdp_tail_off {
+                                            unsafe { mrv206_mc_release_tid(mc_tid) };
+                                            stats.tx_drops += 1;
+                                            return;
+                                        }
+                                        let out_w0 = pack_mc_rx_meta(resp_len as u16, tid, 0);
+                                        let data = pkt.data_mut();
+                                        swap_macs(data);
+                                        let out_pay = &mut data[SDP_HDR_LEN..SDP_HDR_LEN + sdp_pay_bytes];
+                                        out_pay[0..8].copy_from_slice(&out_w0.to_le_bytes());
+                                        copy_mc_reply_single(&mc_reply, &mut out_pay[8..8 + resp_len]);
+                                        out_pay[sdp_tail_off..sdp_pay_bytes].copy_from_slice(&out_w0.to_le_bytes());
+                                        unsafe { mrv206_mc_release_tid(mc_tid) };
+                                        let _ = tx1.push(pkt);
+                                        stats.tx_rpcs += 1;
+                                    });
+                                    while !tx1.is_empty() {
+                                        let sent = qp_lock.with(|qp| qp.tx(&mut tx1));
+                                        if sent > 0 {
+                                            stats.tx_doorbells += 1;
+                                        } else {
+                                            std::hint::spin_loop();
+                                        }
+                                    }
+                                    stats.busy_polls += 1;
+                                    stats.busy_tsc += rdtsc().wrapping_sub(t_busy0);
+                                }
+                            }
+                            SdpArch::MpscAgg => {
+                                let rx_ring = &to_workers[worker_idx];
+                                let tx_ring = &from_workers[worker_idx];
+                                if let Some(mut pkt) = rx_ring.try_pop() {
+                                    let t_busy0 = rdtsc();
+                                    let flen = pkt.data().len();
+                                    let mut send_ok = false;
+                                    if flen >= SDP_HDR_LEN + sdp_pay_bytes {
+                                        let d = pkt.data();
+                                        if d[12] == 0x08 && d[13] == 0x00 && d[23] == 17
+                                            && u16::from_be_bytes([d[36], d[37]]) == SDP_UDP_DST_PORT
+                                        {
+                                            let pay = &d[SDP_HDR_LEN..SDP_HDR_LEN + sdp_pay_bytes];
+                                            let w0 = u64::from_le_bytes(pay[0..8].try_into().unwrap());
+                                            let wt = u64::from_le_bytes(pay[sdp_tail_off..sdp_pay_bytes].try_into().unwrap());
+                                            if w0 == 0 || w0 != wt {
+                                                stats.torn += 1;
+                                            } else {
+                                                let (mc_len, tid, _rss) = unpack_mc_rx_meta(w0);
+                                                if mc_len < 32 || 8 + mc_len > sdp_tail_off {
+                                                    stats.bad += 1;
+                                                } else {
+                                                    stats.rx_rpcs += 1;
+                                                    let rc = unsafe { mrv206_mc_exec_tid(mc_tid, pay.as_ptr().add(8), mc_len, &mut mc_reply) };
+                                                    if rc != 0 {
+                                                        stats.mc_errors += 1;
+                                                        unsafe { mrv206_mc_release_tid(mc_tid) };
+                                                    } else {
+                                                        if mc_reply.opcode == MC_CMD_GET { stats.get_rpcs += 1; } else if mc_reply.opcode == MC_CMD_SET { stats.set_rpcs += 1; }
+                                                        if mc_reply.status == MC_STATUS_ENOENT { stats.mc_misses += 1; } else if mc_reply.status != MC_STATUS_OK { stats.mc_errors += 1; }
+                                                        let resp_len = mc_reply.total_len as usize;
+                                                        if 8 + resp_len > sdp_tail_off {
+                                                            unsafe { mrv206_mc_release_tid(mc_tid) };
+                                                            stats.tx_drops += 1;
+                                                        } else {
+                                                            let out_w0 = pack_mc_rx_meta(resp_len as u16, tid, 0);
+                                                            let data = pkt.data_mut();
+                                                            swap_macs(data);
+                                                            let out_pay = &mut data[SDP_HDR_LEN..SDP_HDR_LEN + sdp_pay_bytes];
+                                                            out_pay[0..8].copy_from_slice(&out_w0.to_le_bytes());
+                                                            copy_mc_reply_single(&mc_reply, &mut out_pay[8..8 + resp_len]);
+                                                            out_pay[sdp_tail_off..sdp_pay_bytes].copy_from_slice(&out_w0.to_le_bytes());
+                                                            unsafe { mrv206_mc_release_tid(mc_tid) };
+                                                            send_ok = true;
+                                                            stats.tx_rpcs += 1;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if send_ok {
+                                        let mut cur = pkt;
+                                        loop {
+                                            match tx_ring.try_push(cur) {
+                                                Ok(()) => break,
+                                                Err(p) => {
+                                                    cur = p;
+                                                    if coord.quit.load(Ordering::Relaxed) {
+                                                        break;
+                                                    }
+                                                    std::hint::spin_loop();
+                                                }
+                                            }
+                                        }
+                                    }
+                                    stats.busy_polls += 1;
+                                    stats.busy_tsc += rdtsc().wrapping_sub(t_busy0);
+                                } else {
+                                    stats.empty_polls += 1;
+                                }
                             }
                         }
 
@@ -1214,9 +1495,14 @@ mod imp {
                                         unsafe { mrv206_mc_release_tid(mc_tid) };
                                         let wt = pack_raw_tail(my_pos, tid, sz_cls, 0, resp_len as u16);
                                         buf[56..64].copy_from_slice(&wt.to_le_bytes());
-                                        tail_ptr[n_tail] = buf.as_ptr().cast::<Aligned64>();
-                                        tail_dst[n_tail] = slot_dst;
-                                        n_tail += 1;
+                                        if immediate_push {
+                                            unsafe { movdir64b(slot_dst, &*(buf.as_ptr().cast::<Aligned64>())) };
+                                            stats.tx_doorbells += 1;
+                                        } else {
+                                            tail_ptr[n_tail] = buf.as_ptr().cast::<Aligned64>();
+                                            tail_dst[n_tail] = slot_dst;
+                                            n_tail += 1;
+                                        }
                                         stats.bar4_lines_written += 1;
                                     } else if resp_len <= 56 {
                                         // `v128` `SET` (32 B): Line 2 ONLY (`start_line = 2`, 1 x 64 B `MOVDIR64B`!)
@@ -1259,7 +1545,7 @@ mod imp {
                                 }
                             }
 
-                            if n_tail > 0 {
+                            if n_batch > 0 {
                                 empty_streak = 0;
                                 // Batch-deferred `MOVDIR64B` preserving Sapphire Rapids `batch_mmio` isolation!
                                 if n_pre > 0 {
@@ -1271,6 +1557,7 @@ mod imp {
                                 for pi in 0..n_tail {
                                     unsafe { movdir64b(tail_dst[pi], &*tail_ptr[pi]) };
                                 }
+                                stats.tx_doorbells += n_tail as u64;
                                 for ci in 0..n_rx_cred {
                                     let lane = pending_rx_cred_lanes[ci];
                                     unsafe { report_rx_cons_bar4(bar_base, lane, rx_cons[lane]) };
@@ -1306,20 +1593,101 @@ mod imp {
             let mut qps_iter = qps_per_worker.into_iter();
             let w0_qps = qps_iter.next().unwrap();
             let mut stats = std::thread::scope(|wscope| {
-                let mut handles = Vec::with_capacity(host_cores.saturating_sub(1));
+                let mut handles = Vec::with_capacity(host_cores.saturating_sub(1) + agg_cores);
+                // Spawn dedicated MPSC aggregator networking cores (`cpu56..56+agg_cores`) when `SdpArch::MpscAgg`.
+                for (a_idx, mut a_qps) in agg_qps.into_iter().enumerate() {
+                    let a_cpu = (cpu as usize) + host_cores + a_idx;
+                    let my_to: Vec<Arc<SpscRing<dpdk::Mbuf<'_>, 1024>>> =
+                        (a_idx..host_cores).step_by(agg_cores).map(|w| Arc::clone(&to_workers[w])).collect();
+                    let my_from: Vec<Arc<SpscRing<dpdk::Mbuf<'_>, 1024>>> =
+                        (a_idx..host_cores).step_by(agg_cores).map(|w| Arc::clone(&from_workers[w])).collect();
+                    let coord_a = Arc::clone(&coord);
+                    handles.push(wscope.spawn(move || {
+                        prefault_stack();
+                        pin_thread(a_cpu);
+                        let t_warm = Instant::now();
+                        let mut s_warm = a_cpu as u64;
+                        while t_warm.elapsed() < Duration::from_millis(1000) {
+                            s_warm = spin_ramp_step(s_warm);
+                        }
+                        std::hint::black_box(s_warm);
+                        let mut rx_b = Burst::<MAX_DRAIN>::new();
+                        let mut tx_b = Burst::<MAX_DRAIN>::new();
+                        let n_w = my_to.len();
+                        let mut rr = 0usize;
+                        let mut tx_q_rr = 0usize;
+                        let n_q = a_qps.len();
+                        while !coord_a.quit.load(Ordering::Relaxed) {
+                            // 1) Pull RX from hardware SDP queue(s) and dispatch round-robin to Memcached workers
+                            for qp in a_qps.iter_mut() {
+                                let n = dpdk::QueuePair::rx(qp, &mut rx_b);
+                                if n > 0 {
+                                    rx_b.drain_into(|pkt| {
+                                        let mut cur = pkt;
+                                        let mut tries = 0usize;
+                                        loop {
+                                            let w = rr;
+                                            rr = if rr + 1 == n_w { 0 } else { rr + 1 };
+                                            match my_to[w].try_push(cur) {
+                                                Ok(()) => break,
+                                                Err(p) => {
+                                                    cur = p;
+                                                    tries += 1;
+                                                    if tries >= n_w * 2 {
+                                                        if coord_a.quit.load(Ordering::Relaxed) {
+                                                            break;
+                                                        }
+                                                        std::hint::spin_loop();
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    });
+                                }
+                            }
+                            // 2) MPSC fan-in: harvest replies across all assigned workers into ONE batched TX doorbell!
+                            for ring in my_from.iter() {
+                                while !tx_b.is_full() {
+                                    match ring.try_pop() {
+                                        Some(pkt) => { let _ = tx_b.push(pkt); }
+                                        None => break,
+                                    }
+                                }
+                            }
+                            if !tx_b.is_empty() {
+                                let q = tx_q_rr;
+                                tx_q_rr = if tx_q_rr + 1 == n_q { 0 } else { tx_q_rr + 1 };
+                                let qp = &mut a_qps[q];
+                                while !tx_b.is_empty() {
+                                    let sent = qp.tx(&mut tx_b);
+                                    if sent > 0 {
+                                        coord_a.agg_tx_doorbells.fetch_add(1, Ordering::Relaxed);
+                                    } else if coord_a.quit.load(Ordering::Relaxed) {
+                                        break;
+                                    } else {
+                                        std::hint::spin_loop();
+                                    }
+                                }
+                            }
+                        }
+                        HostStats::default()
+                    }));
+                }
                 for (h, w_qps) in qps_iter.enumerate() {
                     let w = h + 1;
                     let w_cpu = (cpu as usize) + w;
                     let w_rx_lanes: Vec<usize> = (w..n_rx_lanes).step_by(host_cores).collect();
                     let w_tx_start = w * tx_per_worker;
                     let w_tx_end = (w_tx_start + tx_per_worker).min(n_tx_lanes);
+                    let w_sqp = if !shared_qps.is_empty() { Some(Arc::clone(&shared_qps[w % shared_qps.len()])) } else { None };
                     let rw = &run_worker;
                     handles.push(wscope.spawn(move || {
-                        rw(w, w_cpu, w_rx_lanes, w_tx_start, w_tx_end, w_qps)
+                        rw(w, w_cpu, w_rx_lanes, w_tx_start, w_tx_end, w_qps, w_sqp)
                     }));
                 }
                 let w0_rx_lanes: Vec<usize> = (0..n_rx_lanes).step_by(host_cores).collect();
-                let st = run_worker(0, cpu as usize, w0_rx_lanes, 0, tx_per_worker.min(n_tx_lanes), w0_qps);
+                let w0_sqp = if !shared_qps.is_empty() { Some(Arc::clone(&shared_qps[0])) } else { None };
+                let st = run_worker(0, cpu as usize, w0_rx_lanes, 0, tx_per_worker.min(n_tx_lanes), w0_qps, w0_sqp);
                 for h in handles {
                     let _ = h.join();
                 }
