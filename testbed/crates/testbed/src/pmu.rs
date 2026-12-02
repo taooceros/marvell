@@ -202,6 +202,44 @@ pub fn read_pmu_type(pmu_name: &str) -> io::Result<u32> {
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
+/// Verified Intel Sapphire Rapids (`saturn`, Xeon Gold 6438M) raw PMU event encodings.
+pub mod spr {
+    pub const PERF_TYPE_HARDWARE: u32 = 0;
+    pub const PERF_TYPE_HW_CACHE: u32 = 3;
+    pub const PERF_TYPE_RAW: u32 = 4;
+
+    pub const HW_CPU_CYCLES: u64 = 0;
+    pub const HW_INSTRUCTIONS: u64 = 1;
+    pub const HW_REF_CPU_CYCLES: u64 = 9;
+
+    /// Generic hardware cache event `LLC-load-misses`.
+    pub const HW_CACHE_LLC_LOAD_MISSES: u64 = 0x10002;
+
+    /// Core raw: `MEM_LOAD_RETIRED.L3_MISS` (`event=0xd1, umask=0x20`).
+    pub const MEM_LOAD_RETIRED_L3_MISS: u64 = 0x20d1;
+    /// Core raw: `MEM_LOAD_L3_MISS_RETIRED.LOCAL_DRAM` (`event=0xd3, umask=0x01`).
+    pub const MEM_LOAD_L3_MISS_RETIRED_LOCAL_DRAM: u64 = 0x01d3;
+    /// Core raw: `L2_RQSTS.RFO_MISS` (`event=0x24, umask=0x22`).
+    pub const L2_RQSTS_RFO_MISS: u64 = 0x2224;
+    /// Core raw: `OCR.DEMAND_RFO.L3_MISS` (`config=0x012a`, `config1=0x3f3fc00002`).
+    pub const OCR_EVENT_0: u64 = 0x012a;
+    pub const OCR_DEMAND_RFO_L3_MISS_CFG1: u64 = 0x3f_3fc0_0002;
+
+    /// Uncore `uncore_cha_N`: `UNC_CHA_TOR_INSERTS.IA_MISS` (CPU-originated LLC misses).
+    pub const CHA_TOR_INSERTS_IA_MISS: u64 = 0x00c0_01fe_0000_0135;
+    /// Uncore `uncore_cha_N`: `UNC_CHA_TOR_INSERTS.IO_MISS` (PCIe IIO DMA-originated LLC misses).
+    pub const CHA_TOR_INSERTS_IO_MISS: u64 = 0x00c0_01fe_0000_0435;
+
+    /// Uncore `uncore_iio_1`: CPU outbound writes (`MOVDIR64B` txns), inbound DMA writes/reads (4 B units).
+    pub const IIO_TXN_CPU_WR: u64 = 0x0007_0ff0_0000_01c1;
+    pub const IIO_DATA_INB_WR: u64 = 0x0007_0ff0_0000_0184;
+    pub const IIO_DATA_INB_RD: u64 = 0x0007_0ff0_0000_0484;
+
+    /// Uncore `uncore_imc_0..7`: `CAS_COUNT.RD` and `CAS_COUNT.WR` (64 B cachelines).
+    pub const IMC_CAS_RD: u64 = 0xcf05;
+    pub const IMC_CAS_WR: u64 = 0xf005;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
