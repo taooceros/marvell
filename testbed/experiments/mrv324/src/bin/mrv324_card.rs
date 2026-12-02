@@ -34,7 +34,7 @@ mod imp {
     use std::time::Duration;
 
     use dpdk_sys as ffi;
-    use mrv324::{CTRL_PORT, MAX_PKT_STRIDE, RX_MASK, RX_SLOTS, RxHdr, SLOT_BYTES, flow_weight, hdr_tag};
+    use mrv324::{CTRL_PORT, HOST_MZ_BYTES, MAX_PKT_STRIDE, RX_MASK, RX_SLOTS, RxHdr, SLOT_BYTES, flow_weight, hdr_tag};
     use testbed::bar4_nc::Bar4NcMapping;
     use testbed::inline::{NONCE_OFFSET, READY, READY_OFFSET, SLOT};
     use testbed::lease;
@@ -161,9 +161,7 @@ mod imp {
             let pkt_bytes = sh.pkt_bytes.load(Ordering::Relaxed) as usize;
             let flows = (sh.flows.load(Ordering::Relaxed) as usize).clamp(1, 64);
             let host_iova = sh.host_mz_iova.load(Ordering::Relaxed);
-            let region_off = (host_iova & (OUTBOUND_REGION_BYTES - 1)) as usize;
-            let out_base = sh.out_ptr.load(Ordering::Acquire) as *mut u8;
-            let rx_base = unsafe { out_base.add(region_off) };
+            let rx_base = sh.out_ptr.load(Ordering::Acquire) as *mut u8;
 
             let mut seq = 1u64;
             let mut host_done = 0u64;
@@ -390,7 +388,8 @@ mod imp {
                                     thread::sleep(Duration::from_millis(2));
                                     unsafe { ptr::write_bytes(sh.nc_ptr, 0, 4096) };
                                     let base_2g = host_iova & !((OUTBOUND_REGION_BYTES as u64) - 1);
-                                    out_win.retarget(base_2g)?;
+                                    let region_off = (host_iova & ((OUTBOUND_REGION_BYTES as u64) - 1)) as usize;
+                                    out_win.retarget_range(base_2g, region_off, HOST_MZ_BYTES)?;
                                     sh.out_ptr.store(out_win.as_ptr() as u64, Ordering::Release);
                                     sh.host_mz_iova.store(host_iova, Ordering::Release);
                                     sh.mode.store(mode, Ordering::Release);
@@ -406,11 +405,15 @@ mod imp {
                                 "STOP" => {
                                     sh.active.store(false, Ordering::Release);
                                     thread::sleep(Duration::from_millis(5));
+                                    let _ = out_win.detach();
+                                    sh.out_ptr.store(0, Ordering::Release);
                                     writeln!(stream, "STATS {}", sh.sent.load(Ordering::Acquire))?;
                                 }
                                 "QUIT" => {
                                     sh.active.store(false, Ordering::Release);
                                     sh.quit.store(true, Ordering::Release);
+                                    let _ = out_win.detach();
+                                    sh.out_ptr.store(0, Ordering::Release);
                                     writeln!(stream, "BYE")?;
                                     break;
                                 }

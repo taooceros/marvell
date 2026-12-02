@@ -126,7 +126,7 @@ mod imp {
         let _ = rt::lock_all_memory();
 
         let lease = Lease::acquire(&format!("{}:7526", args.card))?;
-        let slot = lease.map_slot("/sys/bus/pci/devices/0000:99:00.0/resource4_wc")?;
+        let slot = lease.map_slot("/sys/bus/pci/devices/0000:99:00.0/resource4")?;
         let bar4_base = slot.as_ptr();
 
         let mut ctrl = TcpStream::connect((args.card.as_str(), CTRL_PORT))?;
@@ -201,21 +201,21 @@ mod imp {
                     if st != expected {
                         continue;
                     }
+                    if mode_id == 0 {
+                        // Wait for final TLP of full-packet DPI DMA before consuming
+                        let tail_w = unsafe {
+                            ptr::read_volatile(mz_va.add(slot_idx * stride + pkt_bytes - 8) as *const u64)
+                        };
+                        if tail_w != expected {
+                            continue;
+                        }
+                    }
                     let fid = unsafe { ptr::read_volatile(&(*p).flow_id) };
                     let pb = unsafe { ptr::read_volatile(&(*p).pkt_bytes) };
                     let bh = unsafe { ptr::read_volatile(&(*p).buf_handle) };
                     let tag = unsafe { ptr::read_volatile(&(*p).tag) };
                     if tag != hdr_tag(expected, fid, pb) {
                         corrupt += 1;
-                    }
-                    if mode_id == 0 {
-                        // In full_pkt mode, touch trailing word of full payload (simulates packet buffer touch)
-                        let tail_w = unsafe {
-                            ptr::read_volatile(mz_va.add(slot_idx * stride + pkt_bytes - 8) as *const u64)
-                        };
-                        if tail_w != expected {
-                            corrupt += 1;
-                        }
                     }
                     if pmu_start.is_some() && (fid as usize) < flows {
                         flow_rx[fid as usize] += 1;
@@ -254,7 +254,7 @@ mod imp {
 
             let mpps = (pkts as f64) / elapsed_s / 1e6;
             let eff_gbps = mpps * (pkt_bytes as f64) * 8.0 / 1000.0;
-            let pcie_b_pkt = (d_inb_wr.value as f64) * 4.0 / (pkts as f64);
+            let pcie_b_pkt = (d_inb_wr.value as f64) * 64.0 / (pkts as f64);
             let cyc_pkt = (d_cyc.value as f64) / (pkts as f64);
             let llc_hit_pct = if d_llc_l.value > 0 {
                 100.0 * (1.0 - (d_llc_m.value as f64) / (d_llc_l.value as f64)).clamp(0.0, 1.0)
