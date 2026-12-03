@@ -37,10 +37,11 @@ mod imp {
     use std::time::{Duration, Instant};
 
     use clap::{Parser, ValueEnum};
-    use dpdk::{Eal, Memzone, rdtsc, rdtsc_after_loads};
+    use dpdk::{Eal, Mbuf, Mempool, Memzone, rdtsc, rdtsc_after_loads};
     use mrv322::{
         CORE_RING_BYTES, CREDIT_RING_OFFSET, CREDIT_STRIDE, CTRL_PORT, CreditLine, MAX_CARD_CORES,
-        MAX_SLOT_STRIDE, OP_DIRECTPUSH, OP_DMA_RING, ReqLine, SLOT_MASK, payload_tag,
+        MAX_SLOT_STRIDE, OP_DIRECTPUSH, OP_DMA_RING, ReqLine, SLOT_MASK, SLOTS_PER_CORE,
+        payload_tag,
     };
     use testbed::lease::Lease;
     use testbed::mmio::{has_movdir64b, movdir64b, sfence};
@@ -75,6 +76,8 @@ mod imp {
         AppSolo,
         Directpush,
         DmaRing,
+        DpdkMbufFifo,
+        DpdkMbufLifo,
     }
 
     impl PathMode {
@@ -83,6 +86,17 @@ mod imp {
                 Self::AppSolo => "app_solo",
                 Self::Directpush => "directpush",
                 Self::DmaRing => "dma_ring",
+                Self::DpdkMbufFifo => "dpdk_mbuf_fifo",
+                Self::DpdkMbufLifo => "dpdk_mbuf_lifo",
+            }
+        }
+        fn is_dpdk_mbuf(self) -> bool {
+            matches!(self, Self::DpdkMbufFifo | Self::DpdkMbufLifo)
+        }
+        fn dpdk_cache_size(self) -> u32 {
+            match self {
+                Self::DpdkMbufLifo => 256,
+                _ => 0,
             }
         }
     }
@@ -546,7 +560,7 @@ mod imp {
                 "40",
                 "--in-memory",
                 "--socket-mem",
-                "0,512",
+                "0,2560",
                 "-a",
                 "0000:99:02.0",
                 "--file-prefix",
@@ -569,10 +583,7 @@ mod imp {
         let _ = rt::lock_all_memory();
 
         // Only connect to card if at least one TX path is requested
-        let need_card = args
-            .paths
-            .iter()
-            .any(|&p| p == PathMode::Directpush || p == PathMode::DmaRing);
+        let need_card = args.paths.iter().any(|&p| p != PathMode::AppSolo);
         let mut lease_opt = None;
         let mut ctrl_opt: Option<(TcpStream, BufReader<TcpStream>)> = None;
         if need_card {
@@ -664,7 +675,9 @@ mod imp {
                     }
                     // For app_solo and directpush, tx_pool_mb is 0 (no host TX buffer pool)
                     let pools: Vec<usize> = match path {
-                        PathMode::DmaRing => args.tx_pool_mb.clone(),
+                        PathMode::DmaRing | PathMode::DpdkMbufFifo | PathMode::DpdkMbufLifo => {
+                            args.tx_pool_mb.clone()
+                        }
                         PathMode::AppSolo | PathMode::Directpush => vec![0usize],
                     };
 
@@ -690,6 +703,38 @@ mod imp {
                         };
                         let per_core_bufs = (num_pool_bufs / nb_cores).max(1);
 
+                        let is_mbuf = path.is_dpdk_mbuf();
+                        let dpdk_cache_size = path.dpdk_cache_size();
+                        let data_room_size: u16 =
+                            ((128 + msg_bytes) as u16).max(Mempool::default_data_room());
+                        let touched_per_mbuf = 128 + msg_bytes;
+                        let dpdk_n_mbufs: u32 = if is_mbuf {
+                            ((pool_bytes / touched_per_mbuf) as u32).max(1024)
+                        } else {
+                            0
+                        };
+                        let mbuf_pool: Option<Mempool<'_>> = if is_mbuf {
+                            let mp_name = format!("mrv329_mp_{gen_counter}");
+                            let mp = Mempool::new_with_cache(
+                                &eal,
+                                &mp_name,
+                                dpdk_n_mbufs,
+                                dpdk_cache_size,
+                                data_room_size,
+                                1,
+                            )?;
+                            Some(mp)
+                        } else {
+                            None
+                        };
+                        let mut inflight_mbufs: Vec<Vec<Option<Mbuf<'_>>>> = if is_mbuf {
+                            (0..nb_cores)
+                                .map(|_| (0..SLOTS_PER_CORE).map(|_| None).collect())
+                                .collect()
+                        } else {
+                            Vec::new()
+                        };
+
                         if path != PathMode::AppSolo {
                             unsafe {
                                 ptr::write_bytes(
@@ -708,7 +753,7 @@ mod imp {
                                         );
                                     }
                                 }
-                            } else {
+                            } else if path == PathMode::Directpush {
                                 unsafe {
                                     ptr::write_bytes(dp_stage_va, 0, msg_bytes);
                                 }
@@ -735,6 +780,7 @@ mod imp {
 
                         let mut next_seq = [1u64; MAX_CARD_CORES];
                         let mut done_seq = [0u64; MAX_CARD_CORES];
+                        let mut reclaimed_seq = [0u64; MAX_CARD_CORES];
                         let mut batch_cnt = 0usize;
                         let mut total_sent = 0u64;
                         let mut warmup_sent = 0u64;
@@ -764,7 +810,7 @@ mod imp {
                             elapsed_s = meas_start.elapsed().as_secs_f64();
                         } else {
                             let bar4 = bar4_base.unwrap();
-                            let eff_win = if path == PathMode::Directpush {
+                            let eff_win = if path == PathMode::Directpush || is_mbuf {
                                 args.window_per_core
                             } else {
                                 args.window_per_core.min(per_core_bufs as u64)
@@ -812,6 +858,14 @@ mod imp {
                                     let dt = unsafe { ptr::read_volatile(&(*cptr).tail_seq) };
                                     if d0 == dt && d0 > done_seq[c] {
                                         done_seq[c] = d0;
+                                        if is_mbuf {
+                                            while reclaimed_seq[c] < done_seq[c] {
+                                                reclaimed_seq[c] += 1;
+                                                let rslot =
+                                                    ((reclaimed_seq[c] - 1) as usize) & SLOT_MASK;
+                                                inflight_mbufs[c][rslot] = None;
+                                            }
+                                        }
                                         if pmu_start.is_some() && lat_ns.len() < 65536 {
                                             let t0 =
                                                 unsafe { ptr::read_volatile(&(*cptr).last_tsc) };
@@ -833,9 +887,20 @@ mod imp {
                                     }
                                     let seq = next_seq[c];
                                     let tag = payload_tag(seq, msg_bytes as u64);
+                                    let mut alloc_mbuf: Option<Mbuf<'_>> = None;
                                     let (buf_va, buf_iova) = if path == PathMode::Directpush {
                                         // DirectPush uses a single 4 KiB L1-hot staging buffer (zero L3 TX pool)
                                         (dp_stage_va, 0u64)
+                                    } else if let Some(mp) = &mbuf_pool {
+                                        // Real DPDK rte_pktmbuf_alloc from Socket-1 rte_mempool
+                                        let mut m = mp
+                                            .alloc()
+                                            .ok_or("DPDK rte_pktmbuf_alloc exhausted")?;
+                                        m.set_len(msg_bytes as u16);
+                                        let va = m.data_mut_ptr();
+                                        let iova = m.iova();
+                                        alloc_mbuf = Some(m);
+                                        (va, iova)
                                     } else {
                                         let raw_slot = ((seq - 1) as usize) % per_core_bufs;
                                         let slot_in_core = if args.tx_order == TxOrder::Rand {
@@ -895,7 +960,9 @@ mod imp {
                                                 batch_cnt = 0;
                                             }
                                         }
-                                        PathMode::DmaRing => {
+                                        PathMode::DmaRing
+                                        | PathMode::DpdkMbufFifo
+                                        | PathMode::DpdkMbufLifo => {
                                             // ZERO CLFLUSHOPT! Standard coherent descriptor ring:
                                             // SFENCE ensures payload stores are globally visible before doorbell.
                                             sfence();
@@ -912,6 +979,9 @@ mod imp {
                                             unsafe {
                                                 movdir64b(bar4_slot, &hdr);
                                             }
+                                            if let Some(m) = alloc_mbuf {
+                                                inflight_mbufs[c][slot_idx] = Some(m);
+                                            }
                                             batch_cnt += 1;
                                             if batch_cnt >= args.batch {
                                                 sfence();
@@ -920,7 +990,6 @@ mod imp {
                                         }
                                         PathMode::AppSolo => unreachable!(),
                                     }
-
                                     next_seq[c] += 1;
                                     total_sent += 1;
                                 }
@@ -940,6 +1009,14 @@ mod imp {
                                     let dt = unsafe { ptr::read_volatile(&(*cptr).tail_seq) };
                                     if d0 == dt && d0 > done_seq[c] {
                                         done_seq[c] = d0;
+                                        if is_mbuf {
+                                            while reclaimed_seq[c] < done_seq[c] {
+                                                reclaimed_seq[c] += 1;
+                                                let rslot =
+                                                    ((reclaimed_seq[c] - 1) as usize) & SLOT_MASK;
+                                                inflight_mbufs[c][rslot] = None;
+                                            }
+                                        }
                                     }
                                     if done_seq[c] < next_seq[c] - 1 {
                                         all_done = false;
@@ -952,7 +1029,20 @@ mod imp {
                             }
                         }
 
-                        // Stop App worker
+                        // Ensure all in-flight DPDK mbufs are freed before dropping Mempool
+                        for core_slots in &mut inflight_mbufs {
+                            for slot in core_slots.iter_mut() {
+                                *slot = None;
+                            }
+                        }
+                        if let Some(mp) = &mbuf_pool {
+                            let leaked = mp.in_use_count();
+                            if leaked != 0 {
+                                return Err(format!("DPDK mbuf leak detected: {leaked}").into());
+                            }
+                        }
+                        drop(inflight_mbufs);
+                        drop(mbuf_pool);
                         app_sh.active.store(false, Ordering::Release);
 
                         // Query card integrity counters if TX ran
@@ -1154,10 +1244,12 @@ mod imp {
                         };
 
                         let rec = format!(
-                            "{{\"tag\":\"{}\",\"path\":\"{}\",\"tx_order\":\"{}\",\"app_ws_mb\":{},\"app_mlp\":{},\"tx_pool_mb\":{},\"msg_bytes\":{},\"card_cores\":{},\"batch\":{},\"window_per_core\":{},\"elapsed_s\":{:.4},\"pkts\":{},\"tx_mpps\":{:.3},\"tx_gbps\":{:.3},\"tx_cyc_pkt\":{:.2},\"tx_ins_pkt\":{:.2},\"tx_ghz\":{:.3},\"tx_rfo_l3_miss_pkt\":{:.4},\"tx_l2_rfo_miss_pkt\":{:.4},\"tx_l3_load_miss_pkt\":{:.4},\"tx_llc_load_miss_pkt\":{:.4},\"tx_p50_us\":{:.2},\"tx_p99_us\":{:.2},\"app_ops\":{},\"app_mops\":{:.3},\"app_lat_ns\":{:.2},\"app_cyc_op\":{:.2},\"app_ghz\":{:.3},\"app_l3_miss_op\":{:.5},\"app_local_dram_op\":{:.5},\"app_llc_miss_op\":{:.5},\"dram_rd_gbps\":{:.3},\"dram_wr_gbps\":{:.3},\"dram_rd_b_pkt\":{:.2},\"dram_wr_b_pkt\":{:.2},\"cha_ia_miss_m_s\":{:.3},\"cha_io_miss_m_s\":{:.3},\"cha_ia_miss_pkt\":{:.4},\"cha_io_miss_pkt\":{:.4},\"pcie_cpu_wr_txns_pkt\":{:.3},\"pcie_inb_rd_b_pkt\":{:.2},\"pcie_inb_wr_b_pkt\":{:.2},\"lost\":{},\"corrupt\":{},\"tear_retries\":{},\"minor_pf\":{},\"major_pf\":{},\"min_pmu_pct\":{:.2}}}",
+                            "{{\"tag\":\"{}\",\"path\":\"{}\",\"tx_order\":\"{}\",\"dpdk_n_mbufs\":{},\"dpdk_cache_size\":{},\"app_ws_mb\":{},\"app_mlp\":{},\"tx_pool_mb\":{},\"msg_bytes\":{},\"card_cores\":{},\"batch\":{},\"window_per_core\":{},\"elapsed_s\":{:.4},\"pkts\":{},\"tx_mpps\":{:.3},\"tx_gbps\":{:.3},\"tx_cyc_pkt\":{:.2},\"tx_ins_pkt\":{:.2},\"tx_ghz\":{:.3},\"tx_rfo_l3_miss_pkt\":{:.4},\"tx_l2_rfo_miss_pkt\":{:.4},\"tx_l3_load_miss_pkt\":{:.4},\"tx_llc_load_miss_pkt\":{:.4},\"tx_p50_us\":{:.2},\"tx_p99_us\":{:.2},\"app_ops\":{},\"app_mops\":{:.3},\"app_lat_ns\":{:.2},\"app_cyc_op\":{:.2},\"app_ghz\":{:.3},\"app_l3_miss_op\":{:.5},\"app_local_dram_op\":{:.5},\"app_llc_miss_op\":{:.5},\"dram_rd_gbps\":{:.3},\"dram_wr_gbps\":{:.3},\"dram_rd_b_pkt\":{:.2},\"dram_wr_b_pkt\":{:.2},\"cha_ia_miss_m_s\":{:.3},\"cha_io_miss_m_s\":{:.3},\"cha_ia_miss_pkt\":{:.4},\"cha_io_miss_pkt\":{:.4},\"pcie_cpu_wr_txns_pkt\":{:.3},\"pcie_inb_rd_b_pkt\":{:.2},\"pcie_inb_wr_b_pkt\":{:.2},\"lost\":{},\"corrupt\":{},\"tear_retries\":{},\"minor_pf\":{},\"major_pf\":{},\"min_pmu_pct\":{:.2}}}",
                             args.tag,
                             path.as_str(),
                             args.tx_order.as_str(),
+                            dpdk_n_mbufs,
+                            dpdk_cache_size,
                             app_mb,
                             args.app_mlp,
                             pool_mb,
