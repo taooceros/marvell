@@ -200,9 +200,15 @@ mod imp {
         dpi_chunk_bytes: u64,
         #[arg(long, default_value_t = 16)]
         dpi_depth: u64,
-        /// BAR4 MOVDIR64B writes per SFENCE batch (unified across paced and unpaced BAR4 arms).
+        /// BAR4 MOVDIR64B writes per SFENCE batch (`0` = true zero-SFENCE PushIO).
         #[arg(long, default_value_t = 512)]
         bar4_sfence_batch: usize,
+        /// BAR4 writes per pacing/phase-check chunk when `bar4_sfence_batch == 0` (`0` = auto: 32 paced, 512 unpaced).
+        #[arg(long, default_value_t = 0)]
+        bar4_pace_chunk: usize,
+        /// Use `unc_m2p_rxc_inserts.all` (`0x11/0x80`) instead of `cha_ncb` (`0x11/0x02`) on M2PCIe1.
+        #[arg(long, default_value_t = false)]
+        m2p_ins_all: bool,
         /// Host-RAM / DPI-ring writes per batch (unified across paced and unpaced RAM arms).
         #[arg(long, default_value_t = 128)]
         ram_batch: usize,
@@ -443,6 +449,7 @@ mod imp {
 
     // SPR M2PCIe1 encodings (4 counters)
     const M2P_RXC_INS_CHA_NCB: u64 = 0x0211;
+    const M2P_RXC_INS_ALL: u64 = 0x8011;
     const M2P_RXC_NE_CHA_NCB: u64 = 0x0210;
     const M2P_CRD_REJECT_NCB: u64 = 0x1034; // unc_m2p_iio_credits_reject.ncb
 
@@ -701,6 +708,7 @@ mod imp {
         fn open(
             cha_occ_cfg: u64,
             iio_inbound_rd: bool,
+            m2p_ins_all: bool,
             victim_cpus: &[i32],
             aggr_cpus: &[i32],
         ) -> Result<Self, Box<dyn Error>> {
@@ -729,7 +737,8 @@ mod imp {
             let imc_clk = PerfCounter::open(imc0_t, UNCORE_CLOCKTICKS, SOCKET1_UNCORE_CPU)?;
 
             let m2p_t = read_pmu_type("uncore_m2pcie_1")?;
-            let m2p_ins_ncb = PerfCounter::open(m2p_t, M2P_RXC_INS_CHA_NCB, SOCKET1_UNCORE_CPU)?;
+            let m2p_ins_cfg = if m2p_ins_all { M2P_RXC_INS_ALL } else { M2P_RXC_INS_CHA_NCB };
+            let m2p_ins_ncb = PerfCounter::open(m2p_t, m2p_ins_cfg, SOCKET1_UNCORE_CPU)?;
             let m2p_ne_ncb = PerfCounter::open(m2p_t, M2P_RXC_NE_CHA_NCB, SOCKET1_UNCORE_CPU)?;
             let m2p_crd_rej = PerfCounter::open(m2p_t, M2P_CRD_REJECT_NCB, SOCKET1_UNCORE_CPU)?;
             let m2p_clk = PerfCounter::open(m2p_t, UNCORE_CLOCKTICKS, SOCKET1_UNCORE_CPU)?;
@@ -1388,6 +1397,7 @@ mod imp {
         run_tag: u64,
         per_thread_mpps: f64,
         sfence_batch: usize,
+        pace_chunk: usize,
         tsc_hz: f64,
         phase: &AtomicU8,
         ready_count: &AtomicUsize,
@@ -1399,7 +1409,16 @@ mod imp {
         let base_line = tid * BAR4_LINES_PER_THREAD;
         let base_ptr = unsafe { slot.as_ptr().add(base_line * 64) };
         let mask = BAR4_LINES_PER_THREAD - 1;
-        let batch: usize = sfence_batch.max(1);
+        let do_sfence = sfence_batch > 0;
+        let batch: usize = if do_sfence {
+            sfence_batch
+        } else if pace_chunk > 0 {
+            pace_chunk
+        } else if per_thread_mpps > 0.0 {
+            32
+        } else {
+            512
+        };
         let pace_ticks: u64 = if per_thread_mpps > 0.0 {
             ((batch as f64) * tsc_hz / (per_thread_mpps * 1e6)).round().max(1.0) as u64
         } else {
@@ -1436,9 +1455,15 @@ mod imp {
                     std::hint::spin_loop();
                     continue;
                 }
-                next_tsc = next_tsc.wrapping_add(pace_ticks);
-                if now.saturating_sub(next_tsc) > pace_ticks.saturating_mul(64) {
-                    next_tsc = now.wrapping_add(pace_ticks);
+                let adv = next_tsc.wrapping_add(pace_ticks);
+                if !do_sfence {
+                    // Zero-backlog pacer for fence-free PushIO (no burst catchup)
+                    next_tsc = if now > adv { now.wrapping_add(pace_ticks) } else { adv };
+                } else {
+                    next_tsc = adv;
+                    if now.saturating_sub(next_tsc) > pace_ticks.saturating_mul(64) {
+                        next_tsc = now.wrapping_add(pace_ticks);
+                    }
                 }
             }
             slot.check()?;
@@ -1453,7 +1478,9 @@ mod imp {
                 seq += 1;
                 idx = idx.wrapping_add(1);
             }
-            sfence();
+            if do_sfence {
+                sfence();
+            }
             writes_out.v.store(seq - 1, Ordering::Relaxed);
         }
         let pf1 = thread_page_faults();
@@ -1657,8 +1684,8 @@ mod imp {
         if args.aggr != AggrMode::Idle && aggr_cpus.is_empty() {
             return Err("aggr_cpus must be non-empty".into());
         }
-        if args.bar4_sfence_batch == 0 || args.ram_batch == 0 {
-            return Err("bar4_sfence_batch and ram_batch must be >= 1".into());
+        if args.ram_batch == 0 {
+            return Err("ram_batch must be >= 1".into());
         }
         if args.aggr == AggrMode::Bar4
             && aggr_cpus.len() * BAR4_LINES_PER_THREAD * 64 > MAX_BAR4_SINK_BYTES
@@ -1748,6 +1775,7 @@ mod imp {
         let pmu = HostPmu::open(
             args.cha_occ.config(),
             args.aggr == AggrMode::DpiPull,
+            args.m2p_ins_all,
             &victim_cpus,
             &aggr_cpus,
         )?;
@@ -1850,10 +1878,11 @@ mod imp {
                         let bar_path = args.bar.as_str();
                         let tag = args.run_tag;
                         let batch = args.bar4_sfence_batch;
+                        let pace_chunk = args.bar4_pace_chunk;
                         aggr_handles.push(scope.spawn(move || -> Result<u64, String> {
                             run_aggr_bar4(
                                 tid, n_aggr, cpu, l_ref, bar_path, tag, per_thread_mpps, batch,
-                                tsc_hz, &ph, &rc, ctr, pfc,
+                                pace_chunk, tsc_hz, &ph, &rc, ctr, pfc,
                             )?;
                             Ok(0)
                         }));
