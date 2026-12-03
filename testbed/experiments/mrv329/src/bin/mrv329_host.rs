@@ -27,12 +27,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(target_arch = "x86_64")]
 mod imp {
+    use std::cell::UnsafeCell;
+    use std::collections::VecDeque;
     use std::error::Error;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpStream;
     use std::ptr;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -78,6 +80,7 @@ mod imp {
         DmaRing,
         DpdkMbufFifo,
         DpdkMbufLifo,
+        DpdkMbufXcore,
     }
 
     impl PathMode {
@@ -88,15 +91,84 @@ mod imp {
                 Self::DmaRing => "dma_ring",
                 Self::DpdkMbufFifo => "dpdk_mbuf_fifo",
                 Self::DpdkMbufLifo => "dpdk_mbuf_lifo",
+                Self::DpdkMbufXcore => "dpdk_mbuf_xcore",
             }
         }
         fn is_dpdk_mbuf(self) -> bool {
-            matches!(self, Self::DpdkMbufFifo | Self::DpdkMbufLifo)
+            matches!(
+                self,
+                Self::DpdkMbufFifo | Self::DpdkMbufLifo | Self::DpdkMbufXcore
+            )
         }
         fn dpdk_cache_size(self) -> u32 {
             match self {
-                Self::DpdkMbufLifo => 256,
+                Self::DpdkMbufLifo | Self::DpdkMbufXcore => 256,
                 _ => 0,
+            }
+        }
+    }
+
+    const XCORE_RING_LEN: usize = 4096;
+    const XCORE_RING_MASK: usize = XCORE_RING_LEN - 1;
+
+    #[repr(align(128))]
+    struct AlignedAtomicUsize(AtomicUsize);
+
+    /// Lock-free SPSC handoff ring transferring completed `Mbuf`s from EAL lcore 40
+    /// (producer/TX) to EAL lcore 42 (cross-core `rte_pktmbuf_free` with its own cache=256).
+    struct XcoreFreeRing<'e> {
+        slots: Vec<UnsafeCell<Option<Mbuf<'e>>>>,
+        prod: AlignedAtomicUsize,
+        cons: AlignedAtomicUsize,
+        stop: AtomicBool,
+    }
+    unsafe impl Sync for XcoreFreeRing<'_> {}
+
+    impl<'e> XcoreFreeRing<'e> {
+        fn new() -> Self {
+            Self {
+                slots: (0..XCORE_RING_LEN).map(|_| UnsafeCell::new(None)).collect(),
+                prod: AlignedAtomicUsize(AtomicUsize::new(0)),
+                cons: AlignedAtomicUsize(AtomicUsize::new(0)),
+                stop: AtomicBool::new(false),
+            }
+        }
+
+        #[inline(always)]
+        fn push(&self, m: Mbuf<'e>) {
+            let p = self.prod.0.load(Ordering::Relaxed);
+            while p.wrapping_sub(self.cons.0.load(Ordering::Acquire)) >= XCORE_RING_LEN {
+                std::hint::spin_loop();
+            }
+            unsafe {
+                *self.slots[p & XCORE_RING_MASK].get() = Some(m);
+            }
+            self.prod.0.store(p.wrapping_add(1), Ordering::Release);
+        }
+
+        fn signal_stop(&self) {
+            self.stop.store(true, Ordering::Release);
+        }
+
+        fn drain_worker(&self) {
+            let mut c = self.cons.0.load(Ordering::Relaxed);
+            loop {
+                let p = self.prod.0.load(Ordering::Acquire);
+                if c == p {
+                    if self.stop.load(Ordering::Acquire) {
+                        if c == self.prod.0.load(Ordering::Acquire) {
+                            break;
+                        }
+                    }
+                    std::hint::spin_loop();
+                    continue;
+                }
+                while c != p {
+                    let m = unsafe { (*self.slots[c & XCORE_RING_MASK].get()).take() };
+                    drop(m); // real rte_pktmbuf_free on EAL lcore 42 (cache_size = 256)
+                    c = c.wrapping_add(1);
+                }
+                self.cons.0.store(c, Ordering::Release);
             }
         }
     }
@@ -191,6 +263,9 @@ mod imp {
         /// Send QUIT to card receiver on exit (default keeps card alive across invocations).
         #[arg(long, default_value_t = false)]
         quit_card: bool,
+        /// Comma-separated delayed-free in-flight mbuf hold depths (models TCP retransmit/pacing queues).
+        #[arg(long, value_delimiter = ',', default_values_t = vec![0usize])]
+        mbuf_hold: Vec<usize>,
     }
 
     #[repr(align(128))]
@@ -553,10 +628,14 @@ mod imp {
         // Pin main/TX thread to Socket 1 cpu40
         rt::pin_current_thread_cpu(TX_CPU)?;
 
+        let need_xcore = args.paths.contains(&PathMode::DpdkMbufXcore);
+        let lcore_arg = if need_xcore { "40,42" } else { "40" };
         let (eal, _) = Eal::init(
             [
                 "mrv329_host",
                 "-l",
+                lcore_arg,
+                "--main-lcore",
                 "40",
                 "--in-memory",
                 "--socket-mem",
@@ -675,13 +754,20 @@ mod imp {
                     }
                     // For app_solo and directpush, tx_pool_mb is 0 (no host TX buffer pool)
                     let pools: Vec<usize> = match path {
-                        PathMode::DmaRing | PathMode::DpdkMbufFifo | PathMode::DpdkMbufLifo => {
-                            args.tx_pool_mb.clone()
-                        }
+                        PathMode::DmaRing
+                        | PathMode::DpdkMbufFifo
+                        | PathMode::DpdkMbufLifo
+                        | PathMode::DpdkMbufXcore => args.tx_pool_mb.clone(),
                         PathMode::AppSolo | PathMode::Directpush => vec![0usize],
+                    };
+                    let holds: Vec<usize> = if path.is_dpdk_mbuf() {
+                        args.mbuf_hold.clone()
+                    } else {
+                        vec![0usize]
                     };
 
                     for pool_mb in pools {
+                        for &mbuf_hold in &holds {
                         // Reset App thread state for this run
                         app_sh.active.store(false, Ordering::Release);
                         thread::sleep(Duration::from_millis(3));
@@ -709,7 +795,9 @@ mod imp {
                             ((128 + msg_bytes) as u16).max(Mempool::default_data_room());
                         let touched_per_mbuf = 128 + msg_bytes;
                         let dpdk_n_mbufs: u32 = if is_mbuf {
-                            ((pool_bytes / touched_per_mbuf) as u32).max(1024)
+                            ((pool_bytes / touched_per_mbuf) as u32)
+                                .max((mbuf_hold as u32).saturating_add(2048))
+                                .max(1024)
                         } else {
                             0
                         };
@@ -734,7 +822,9 @@ mod imp {
                         } else {
                             Vec::new()
                         };
-
+                        let mut hold_q: VecDeque<Mbuf<'_>> =
+                            VecDeque::with_capacity(mbuf_hold.saturating_add(16));
+                        let is_xcore = path == PathMode::DpdkMbufXcore;
                         if path != PathMode::AppSolo {
                             unsafe {
                                 ptr::write_bytes(
@@ -778,20 +868,14 @@ mod imp {
                         let meas_dur = Duration::from_secs_f64(args.duration_s);
                         let t_begin = Instant::now();
 
-                        let mut next_seq = [1u64; MAX_CARD_CORES];
-                        let mut done_seq = [0u64; MAX_CARD_CORES];
-                        let mut reclaimed_seq = [0u64; MAX_CARD_CORES];
-                        let mut batch_cnt = 0usize;
                         let mut total_sent = 0u64;
-                        let mut warmup_sent = 0u64;
                         let mut meas_pkts_snap = 0u64;
-                        let mut app_ops_start = 0u64;
+                        let app_ops_start;
                         let app_ops_end;
-                        let mut pmu_start: Option<PmuSnap> = None;
+                        let pmu_start;
                         let pmu_end_opt;
-                        let mut pf_start = rt::PageFaults::default();
+                        let pf_start;
                         let pf_end;
-                        let mut meas_start = Instant::now();
                         let elapsed_s;
                         let mut lat_ns = vec![0.0f64; 65536];
                         lat_ns.clear();
@@ -802,7 +886,7 @@ mod imp {
                             pmu_start = Some(pmu.snap()?);
                             app_ops_start = app_sh.ops.0.load(Ordering::Relaxed);
                             pf_start = rt::PageFaults::snapshot()?;
-                            meas_start = Instant::now();
+                            let meas_start = Instant::now();
                             thread::sleep(meas_dur);
                             pmu_end_opt = Some(pmu.snap()?);
                             app_ops_end = app_sh.ops.0.load(Ordering::Relaxed);
@@ -810,6 +894,52 @@ mod imp {
                             elapsed_s = meas_start.elapsed().as_secs_f64();
                         } else {
                             let bar4 = bar4_base.unwrap();
+                            let xcore_ring = if is_xcore {
+                                Some(XcoreFreeRing::new())
+                            } else {
+                                None
+                            };
+                            let bar4_addr = bar4 as usize;
+                            let tx_mz_addr = tx_mz_va as usize;
+                            let dp_stage_addr = dp_stage_va as usize;
+                            let pool_addr = pool_va as usize;
+                            let xcore_ring_ref = xcore_ring.as_ref();
+                            let mbuf_pool_ref = mbuf_pool.as_ref();
+                            let mut run_tx = || -> Result<
+                                (
+                                    Option<PmuSnap>,
+                                    Option<PmuSnap>,
+                                    u64,
+                                    u64,
+                                    rt::PageFaults,
+                                    rt::PageFaults,
+                                    f64,
+                                    u64,
+                                    u64,
+                                    Vec<f64>,
+                                ),
+                                String,
+                            > {
+                            let bar4 = bar4_addr as *mut u8;
+                            let tx_mz_va = tx_mz_addr as *mut u8;
+                            let dp_stage_va = dp_stage_addr as *mut u8;
+                            let pool_va = pool_addr as *mut u8;
+                            let mut next_seq = [1u64; MAX_CARD_CORES];
+                            let mut done_seq = [0u64; MAX_CARD_CORES];
+                            let mut reclaimed_seq = [0u64; MAX_CARD_CORES];
+                            let mut batch_cnt = 0usize;
+                            let mut pmu_start: Option<PmuSnap> = None;
+                            let pmu_end_opt;
+                            let mut app_ops_start = 0u64;
+                            let app_ops_end;
+                            let mut pf_start = rt::PageFaults::default();
+                            let pf_end;
+                            let mut meas_start = Instant::now();
+                            let elapsed_s;
+                            let mut total_sent = 0u64;
+                            let mut warmup_sent = 0u64;
+                            let meas_pkts_snap;
+                            let mut lat_ns = std::mem::take(&mut lat_ns);
                             let eff_win = if path == PathMode::Directpush || is_mbuf {
                                 args.window_per_core
                             } else {
@@ -829,9 +959,9 @@ mod imp {
                                 let now = Instant::now();
                                 if pmu_start.is_none() && now.duration_since(t_begin) >= warmup_dur
                                 {
-                                    pmu_start = Some(pmu.snap()?);
+                                    pmu_start = Some(pmu.snap().map_err(|e| e.to_string())?);
                                     app_ops_start = app_sh.ops.0.load(Ordering::Relaxed);
-                                    pf_start = rt::PageFaults::snapshot()?;
+                                    pf_start = rt::PageFaults::snapshot().map_err(|e| e.to_string())?;
                                     meas_start = now;
                                     warmup_sent = total_sent;
                                     lat_ns.clear();
@@ -840,9 +970,9 @@ mod imp {
                                     && now.duration_since(meas_start) >= meas_dur
                                 {
                                     // Snapshot steady-state PMU & ops BEFORE stopping TX or App!
-                                    pmu_end_opt = Some(pmu.snap()?);
+                                    pmu_end_opt = Some(pmu.snap().map_err(|e| e.to_string())?);
                                     app_ops_end = app_sh.ops.0.load(Ordering::Relaxed);
-                                    pf_end = rt::PageFaults::snapshot()?;
+                                    pf_end = rt::PageFaults::snapshot().map_err(|e| e.to_string())?;
                                     elapsed_s = meas_start.elapsed().as_secs_f64();
                                     meas_pkts_snap = total_sent.saturating_sub(warmup_sent);
                                     break;
@@ -863,7 +993,18 @@ mod imp {
                                                 reclaimed_seq[c] += 1;
                                                 let rslot =
                                                     ((reclaimed_seq[c] - 1) as usize) & SLOT_MASK;
-                                                inflight_mbufs[c][rslot] = None;
+                                                if let Some(m) = inflight_mbufs[c][rslot].take() {
+                                                    if let Some(xr) = xcore_ring_ref {
+                                                        xr.push(m);
+                                                    } else if mbuf_hold > 0 {
+                                                        hold_q.push_back(m);
+                                                        if hold_q.len() > mbuf_hold {
+                                                            drop(hold_q.pop_front());
+                                                        }
+                                                    } else {
+                                                        drop(m);
+                                                    }
+                                                }
                                             }
                                         }
                                         if pmu_start.is_some() && lat_ns.len() < 65536 {
@@ -891,11 +1032,11 @@ mod imp {
                                     let (buf_va, buf_iova) = if path == PathMode::Directpush {
                                         // DirectPush uses a single 4 KiB L1-hot staging buffer (zero L3 TX pool)
                                         (dp_stage_va, 0u64)
-                                    } else if let Some(mp) = &mbuf_pool {
+                                    } else if let Some(mp) = mbuf_pool_ref {
                                         // Real DPDK rte_pktmbuf_alloc from Socket-1 rte_mempool
                                         let mut m = mp
                                             .alloc()
-                                            .ok_or("DPDK rte_pktmbuf_alloc exhausted")?;
+                                            .ok_or_else(|| "DPDK rte_pktmbuf_alloc exhausted".to_string())?;
                                         m.set_len(msg_bytes as u16);
                                         let va = m.data_mut_ptr();
                                         let iova = m.iova();
@@ -962,7 +1103,8 @@ mod imp {
                                         }
                                         PathMode::DmaRing
                                         | PathMode::DpdkMbufFifo
-                                        | PathMode::DpdkMbufLifo => {
+                                        | PathMode::DpdkMbufLifo
+                                        | PathMode::DpdkMbufXcore => {
                                             // ZERO CLFLUSHOPT! Standard coherent descriptor ring:
                                             // SFENCE ensures payload stores are globally visible before doorbell.
                                             sfence();
@@ -1014,7 +1156,13 @@ mod imp {
                                                 reclaimed_seq[c] += 1;
                                                 let rslot =
                                                     ((reclaimed_seq[c] - 1) as usize) & SLOT_MASK;
-                                                inflight_mbufs[c][rslot] = None;
+                                                if let Some(m) = inflight_mbufs[c][rslot].take() {
+                                                    if let Some(xr) = xcore_ring_ref {
+                                                        xr.push(m);
+                                                    } else {
+                                                        drop(m);
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1027,21 +1175,70 @@ mod imp {
                                 }
                                 std::hint::spin_loop();
                             }
+                            // Free any remaining held or in-flight mbufs before stopping xcore worker
+                            hold_q.clear();
+                            for core_slots in &mut inflight_mbufs {
+                                for slot in core_slots.iter_mut() {
+                                    if let Some(m) = slot.take() {
+                                        if let Some(xr) = xcore_ring_ref {
+                                            xr.push(m);
+                                        } else {
+                                            drop(m);
+                                        }
+                                    }
+                                }
+                            }
+                            if let Some(xr) = xcore_ring_ref {
+                                xr.signal_stop();
+                            }
+                            Ok((
+                                pmu_start,
+                                pmu_end_opt,
+                                app_ops_start,
+                                app_ops_end,
+                                pf_start,
+                                pf_end,
+                                elapsed_s,
+                                meas_pkts_snap,
+                                total_sent,
+                                lat_ns,
+                            ))
+                            };
+
+                            let res = if is_xcore {
+                                let tx_fn = Mutex::new(Some(run_tx));
+                                let xr = xcore_ring.as_ref().unwrap();
+                                let mut outs = eal.on_each_lcore(vec![0u8, 1u8], |idx, _| {
+                                    if idx == 0 {
+                                        let mut f = tx_fn.lock().unwrap().take().unwrap();
+                                        Some(f())
+                                    } else {
+                                        xr.drain_worker();
+                                        None
+                                    }
+                                });
+                                outs.remove(0).unwrap()?
+                            } else {
+                                run_tx()?
+                            };
+                            pmu_start = res.0;
+                            pmu_end_opt = res.1;
+                            app_ops_start = res.2;
+                            app_ops_end = res.3;
+                            pf_start = res.4;
+                            pf_end = res.5;
+                            elapsed_s = res.6;
+                            meas_pkts_snap = res.7;
+                            total_sent = res.8;
+                            lat_ns = res.9;
                         }
 
-                        // Ensure all in-flight DPDK mbufs are freed before dropping Mempool
-                        for core_slots in &mut inflight_mbufs {
-                            for slot in core_slots.iter_mut() {
-                                *slot = None;
-                            }
-                        }
                         if let Some(mp) = &mbuf_pool {
                             let leaked = mp.in_use_count();
                             if leaked != 0 {
                                 return Err(format!("DPDK mbuf leak detected: {leaked}").into());
                             }
                         }
-                        drop(inflight_mbufs);
                         drop(mbuf_pool);
                         app_sh.active.store(false, Ordering::Release);
 
@@ -1244,12 +1441,13 @@ mod imp {
                         };
 
                         let rec = format!(
-                            "{{\"tag\":\"{}\",\"path\":\"{}\",\"tx_order\":\"{}\",\"dpdk_n_mbufs\":{},\"dpdk_cache_size\":{},\"app_ws_mb\":{},\"app_mlp\":{},\"tx_pool_mb\":{},\"msg_bytes\":{},\"card_cores\":{},\"batch\":{},\"window_per_core\":{},\"elapsed_s\":{:.4},\"pkts\":{},\"tx_mpps\":{:.3},\"tx_gbps\":{:.3},\"tx_cyc_pkt\":{:.2},\"tx_ins_pkt\":{:.2},\"tx_ghz\":{:.3},\"tx_rfo_l3_miss_pkt\":{:.4},\"tx_l2_rfo_miss_pkt\":{:.4},\"tx_l3_load_miss_pkt\":{:.4},\"tx_llc_load_miss_pkt\":{:.4},\"tx_p50_us\":{:.2},\"tx_p99_us\":{:.2},\"app_ops\":{},\"app_mops\":{:.3},\"app_lat_ns\":{:.2},\"app_cyc_op\":{:.2},\"app_ghz\":{:.3},\"app_l3_miss_op\":{:.5},\"app_local_dram_op\":{:.5},\"app_llc_miss_op\":{:.5},\"dram_rd_gbps\":{:.3},\"dram_wr_gbps\":{:.3},\"dram_rd_b_pkt\":{:.2},\"dram_wr_b_pkt\":{:.2},\"cha_ia_miss_m_s\":{:.3},\"cha_io_miss_m_s\":{:.3},\"cha_ia_miss_pkt\":{:.4},\"cha_io_miss_pkt\":{:.4},\"pcie_cpu_wr_txns_pkt\":{:.3},\"pcie_inb_rd_b_pkt\":{:.2},\"pcie_inb_wr_b_pkt\":{:.2},\"lost\":{},\"corrupt\":{},\"tear_retries\":{},\"minor_pf\":{},\"major_pf\":{},\"min_pmu_pct\":{:.2}}}",
+                            "{{\"tag\":\"{}\",\"path\":\"{}\",\"tx_order\":\"{}\",\"dpdk_n_mbufs\":{},\"dpdk_cache_size\":{},\"mbuf_hold\":{},\"app_ws_mb\":{},\"app_mlp\":{},\"tx_pool_mb\":{},\"msg_bytes\":{},\"card_cores\":{},\"batch\":{},\"window_per_core\":{},\"elapsed_s\":{:.4},\"pkts\":{},\"tx_mpps\":{:.3},\"tx_gbps\":{:.3},\"tx_cyc_pkt\":{:.2},\"tx_ins_pkt\":{:.2},\"tx_ghz\":{:.3},\"tx_rfo_l3_miss_pkt\":{:.4},\"tx_l2_rfo_miss_pkt\":{:.4},\"tx_l3_load_miss_pkt\":{:.4},\"tx_llc_load_miss_pkt\":{:.4},\"tx_p50_us\":{:.2},\"tx_p99_us\":{:.2},\"app_ops\":{},\"app_mops\":{:.3},\"app_lat_ns\":{:.2},\"app_cyc_op\":{:.2},\"app_ghz\":{:.3},\"app_l3_miss_op\":{:.5},\"app_local_dram_op\":{:.5},\"app_llc_miss_op\":{:.5},\"dram_rd_gbps\":{:.3},\"dram_wr_gbps\":{:.3},\"dram_rd_b_pkt\":{:.2},\"dram_wr_b_pkt\":{:.2},\"cha_ia_miss_m_s\":{:.3},\"cha_io_miss_m_s\":{:.3},\"cha_ia_miss_pkt\":{:.4},\"cha_io_miss_pkt\":{:.4},\"pcie_cpu_wr_txns_pkt\":{:.3},\"pcie_inb_rd_b_pkt\":{:.2},\"pcie_inb_wr_b_pkt\":{:.2},\"lost\":{},\"corrupt\":{},\"tear_retries\":{},\"minor_pf\":{},\"major_pf\":{},\"min_pmu_pct\":{:.2}}}",
                             args.tag,
                             path.as_str(),
                             args.tx_order.as_str(),
                             dpdk_n_mbufs,
                             dpdk_cache_size,
+                            mbuf_hold,
                             app_mb,
                             args.app_mlp,
                             pool_mb,
@@ -1306,6 +1504,7 @@ mod imp {
                                 "ERROR: tag={} path={} app_ws={}MB pool={}MB size={}B lost={} corrupt={}",
                                 args.tag, path.as_str(), app_mb, pool_mb, msg_bytes, lost, card_corrupt
                             );
+                        }
                         }
                     }
                 }
