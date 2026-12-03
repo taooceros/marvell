@@ -1,0 +1,1848 @@
+{
+  "issue": "MRV-330",
+  "ts_utc": "2026-12-03T23:27:25.622258+00:00",
+  "target": "Marvell OCTEON 10 CN106xx crb106-pcie (ARMv9 Neoverse-N2, 24 cores @ 2.00 GHz)",
+  "caches": {
+    "l1d_per_core_kib": 64,
+    "l1i_per_core_kib": 64,
+    "l2_per_core_kib": 1024,
+    "l3_shared_kib": 49152,
+    "dram": "6-channel DDR5"
+  },
+  "thp": "always",
+  "method": {
+    "kernel": "ARM64 NEON 128-bit sequential ldp q (read + 512-bit XOR verify) / stp q (write + post-pass verify), 64 B/iter",
+    "working_set": "total aggregate working set partitioned evenly into disjoint per-core slices (total_bytes / cores), 2 MiB-aligned THP anonymous mmap",
+    "cores_tested": [
+      1,
+      8,
+      16
+    ],
+    "sizes_kib": [
+      64,
+      256,
+      1024,
+      4096,
+      16384,
+      32768,
+      49152,
+      65536,
+      131072
+    ],
+    "reps": 3,
+    "units": "GB/s (SI 1e9 B/s)",
+    "note_pf": "process-wide RUSAGE_SELF faults include thread-stack first-touch before barrier; zero data errors (bad=0) across all 162 timed runs"
+  },
+  "edac_before": {
+    "mc0_ce": 0,
+    "mc0_ue": 0,
+    "dmesg_sei_uer": 0
+  },
+  "edac_after": {
+    "mc0_ce": 0,
+    "mc0_ue": 0,
+    "dmesg_sei_uer": 0
+  },
+  "runs": [
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 64,
+      "size_bytes": 65536,
+      "per_core_kib": 64.0,
+      "op": "read",
+      "passes": 122070,
+      "median_gb_s": 50.754,
+      "min_gb_s": 50.752,
+      "max_gb_s": 50.755,
+      "reps_gb_s": [
+        50.752,
+        50.755,
+        50.754
+      ],
+      "reps_s": [
+        0.1576,
+        0.1576,
+        0.1576
+      ],
+      "bad": 0,
+      "page_faults": 6
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 64,
+      "size_bytes": 65536,
+      "per_core_kib": 64.0,
+      "op": "write",
+      "passes": 122070,
+      "median_gb_s": 62.854,
+      "min_gb_s": 62.853,
+      "max_gb_s": 62.857,
+      "reps_gb_s": [
+        62.853,
+        62.857,
+        62.854
+      ],
+      "reps_s": [
+        0.1273,
+        0.1273,
+        0.1273
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 256,
+      "size_bytes": 262144,
+      "per_core_kib": 256.0,
+      "op": "read",
+      "passes": 30517,
+      "median_gb_s": 40.982,
+      "min_gb_s": 40.978,
+      "max_gb_s": 40.982,
+      "reps_gb_s": [
+        40.982,
+        40.978,
+        40.982
+      ],
+      "reps_s": [
+        0.1952,
+        0.1952,
+        0.1952
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 256,
+      "size_bytes": 262144,
+      "per_core_kib": 256.0,
+      "op": "write",
+      "passes": 30517,
+      "median_gb_s": 62.969,
+      "min_gb_s": 62.966,
+      "max_gb_s": 62.97,
+      "reps_gb_s": [
+        62.966,
+        62.969,
+        62.97
+      ],
+      "reps_s": [
+        0.127,
+        0.127,
+        0.127
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 1024,
+      "size_bytes": 1048576,
+      "per_core_kib": 1024.0,
+      "op": "read",
+      "passes": 7629,
+      "median_gb_s": 39.633,
+      "min_gb_s": 39.434,
+      "max_gb_s": 39.685,
+      "reps_gb_s": [
+        39.685,
+        39.434,
+        39.633
+      ],
+      "reps_s": [
+        0.2016,
+        0.2029,
+        0.2018
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 1024,
+      "size_bytes": 1048576,
+      "per_core_kib": 1024.0,
+      "op": "write",
+      "passes": 7629,
+      "median_gb_s": 62.975,
+      "min_gb_s": 62.972,
+      "max_gb_s": 62.979,
+      "reps_gb_s": [
+        62.979,
+        62.975,
+        62.972
+      ],
+      "reps_s": [
+        0.127,
+        0.127,
+        0.127
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 4096,
+      "size_bytes": 4194304,
+      "per_core_kib": 4096.0,
+      "op": "read",
+      "passes": 1072,
+      "median_gb_s": 28.359,
+      "min_gb_s": 28.328,
+      "max_gb_s": 29.214,
+      "reps_gb_s": [
+        29.214,
+        28.328,
+        28.359
+      ],
+      "reps_s": [
+        0.1539,
+        0.1587,
+        0.1585
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 4096,
+      "size_bytes": 4194304,
+      "per_core_kib": 4096.0,
+      "op": "write",
+      "passes": 1072,
+      "median_gb_s": 54.823,
+      "min_gb_s": 54.732,
+      "max_gb_s": 54.86,
+      "reps_gb_s": [
+        54.86,
+        54.732,
+        54.823
+      ],
+      "reps_s": [
+        0.082,
+        0.0822,
+        0.082
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 16384,
+      "size_bytes": 16777216,
+      "per_core_kib": 16384.0,
+      "op": "read",
+      "passes": 268,
+      "median_gb_s": 28.74,
+      "min_gb_s": 28.699,
+      "max_gb_s": 28.8,
+      "reps_gb_s": [
+        28.8,
+        28.74,
+        28.699
+      ],
+      "reps_s": [
+        0.1561,
+        0.1564,
+        0.1567
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 16384,
+      "size_bytes": 16777216,
+      "per_core_kib": 16384.0,
+      "op": "write",
+      "passes": 268,
+      "median_gb_s": 49.68,
+      "min_gb_s": 49.244,
+      "max_gb_s": 49.715,
+      "reps_gb_s": [
+        49.244,
+        49.715,
+        49.68
+      ],
+      "reps_s": [
+        0.0913,
+        0.0904,
+        0.0905
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 32768,
+      "size_bytes": 33554432,
+      "per_core_kib": 32768.0,
+      "op": "read",
+      "passes": 134,
+      "median_gb_s": 27.446,
+      "min_gb_s": 27.393,
+      "max_gb_s": 27.631,
+      "reps_gb_s": [
+        27.631,
+        27.393,
+        27.446
+      ],
+      "reps_s": [
+        0.1627,
+        0.1641,
+        0.1638
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 32768,
+      "size_bytes": 33554432,
+      "per_core_kib": 32768.0,
+      "op": "write",
+      "passes": 134,
+      "median_gb_s": 48.732,
+      "min_gb_s": 48.673,
+      "max_gb_s": 48.79,
+      "reps_gb_s": [
+        48.79,
+        48.673,
+        48.732
+      ],
+      "reps_s": [
+        0.0922,
+        0.0924,
+        0.0923
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 49152,
+      "size_bytes": 50331648,
+      "per_core_kib": 49152.0,
+      "op": "read",
+      "passes": 89,
+      "median_gb_s": 22.62,
+      "min_gb_s": 22.585,
+      "max_gb_s": 22.633,
+      "reps_gb_s": [
+        22.585,
+        22.62,
+        22.633
+      ],
+      "reps_s": [
+        0.1983,
+        0.198,
+        0.1979
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 49152,
+      "size_bytes": 50331648,
+      "per_core_kib": 49152.0,
+      "op": "write",
+      "passes": 89,
+      "median_gb_s": 48.383,
+      "min_gb_s": 48.339,
+      "max_gb_s": 48.425,
+      "reps_gb_s": [
+        48.339,
+        48.383,
+        48.425
+      ],
+      "reps_s": [
+        0.0927,
+        0.0926,
+        0.0925
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 65536,
+      "size_bytes": 67108864,
+      "per_core_kib": 65536.0,
+      "op": "read",
+      "passes": 409,
+      "median_gb_s": 20.502,
+      "min_gb_s": 20.466,
+      "max_gb_s": 20.542,
+      "reps_gb_s": [
+        20.466,
+        20.502,
+        20.542
+      ],
+      "reps_s": [
+        1.3411,
+        1.3388,
+        1.3361
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 65536,
+      "size_bytes": 67108864,
+      "per_core_kib": 65536.0,
+      "op": "write",
+      "passes": 298,
+      "median_gb_s": 47.976,
+      "min_gb_s": 47.812,
+      "max_gb_s": 47.995,
+      "reps_gb_s": [
+        47.812,
+        47.995,
+        47.976
+      ],
+      "reps_s": [
+        0.4183,
+        0.4167,
+        0.4168
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 131072,
+      "size_bytes": 134217728,
+      "per_core_kib": 131072.0,
+      "op": "read",
+      "passes": 204,
+      "median_gb_s": 19.64,
+      "min_gb_s": 19.232,
+      "max_gb_s": 19.832,
+      "reps_gb_s": [
+        19.232,
+        19.64,
+        19.832
+      ],
+      "reps_s": [
+        1.4237,
+        1.3941,
+        1.3806
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 1,
+      "cpus": [
+        3
+      ],
+      "size_kib": 131072,
+      "size_bytes": 134217728,
+      "per_core_kib": 131072.0,
+      "op": "write",
+      "passes": 149,
+      "median_gb_s": 46.438,
+      "min_gb_s": 46.056,
+      "max_gb_s": 46.45,
+      "reps_gb_s": [
+        46.056,
+        46.438,
+        46.45
+      ],
+      "reps_s": [
+        0.4342,
+        0.4306,
+        0.4305
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 64,
+      "size_bytes": 65536,
+      "per_core_kib": 8.0,
+      "op": "read",
+      "passes": 200000,
+      "median_gb_s": 399.181,
+      "min_gb_s": 396.321,
+      "max_gb_s": 399.364,
+      "reps_gb_s": [
+        399.181,
+        399.364,
+        396.321
+      ],
+      "reps_s": [
+        0.0328,
+        0.0328,
+        0.0331
+      ],
+      "bad": 0,
+      "page_faults": 14
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 64,
+      "size_bytes": 65536,
+      "per_core_kib": 8.0,
+      "op": "write",
+      "passes": 200000,
+      "median_gb_s": 503.6,
+      "min_gb_s": 503.539,
+      "max_gb_s": 503.723,
+      "reps_gb_s": [
+        503.6,
+        503.539,
+        503.723
+      ],
+      "reps_s": [
+        0.026,
+        0.026,
+        0.026
+      ],
+      "bad": 0,
+      "page_faults": 1
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 256,
+      "size_bytes": 262144,
+      "per_core_kib": 32.0,
+      "op": "read",
+      "passes": 200000,
+      "median_gb_s": 409.807,
+      "min_gb_s": 409.78,
+      "max_gb_s": 410.06,
+      "reps_gb_s": [
+        409.807,
+        409.78,
+        410.06
+      ],
+      "reps_s": [
+        0.1279,
+        0.1279,
+        0.1279
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 256,
+      "size_bytes": 262144,
+      "per_core_kib": 32.0,
+      "op": "write",
+      "passes": 200000,
+      "median_gb_s": 502.189,
+      "min_gb_s": 502.095,
+      "max_gb_s": 502.341,
+      "reps_gb_s": [
+        502.341,
+        502.095,
+        502.189
+      ],
+      "reps_s": [
+        0.1044,
+        0.1044,
+        0.1044
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 1024,
+      "size_bytes": 1048576,
+      "per_core_kib": 128.0,
+      "op": "read",
+      "passes": 61035,
+      "median_gb_s": 324.86,
+      "min_gb_s": 324.827,
+      "max_gb_s": 324.868,
+      "reps_gb_s": [
+        324.868,
+        324.827,
+        324.86
+      ],
+      "reps_s": [
+        0.197,
+        0.197,
+        0.197
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 1024,
+      "size_bytes": 1048576,
+      "per_core_kib": 128.0,
+      "op": "write",
+      "passes": 61035,
+      "median_gb_s": 503.315,
+      "min_gb_s": 503.297,
+      "max_gb_s": 503.355,
+      "reps_gb_s": [
+        503.355,
+        503.315,
+        503.297
+      ],
+      "reps_s": [
+        0.1271,
+        0.1272,
+        0.1272
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 4096,
+      "size_bytes": 4194304,
+      "per_core_kib": 512.0,
+      "op": "read",
+      "passes": 15258,
+      "median_gb_s": 329.326,
+      "min_gb_s": 329.32,
+      "max_gb_s": 329.338,
+      "reps_gb_s": [
+        329.338,
+        329.326,
+        329.32
+      ],
+      "reps_s": [
+        0.1943,
+        0.1943,
+        0.1943
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 4096,
+      "size_bytes": 4194304,
+      "per_core_kib": 512.0,
+      "op": "write",
+      "passes": 15258,
+      "median_gb_s": 503.854,
+      "min_gb_s": 503.84,
+      "max_gb_s": 503.896,
+      "reps_gb_s": [
+        503.896,
+        503.84,
+        503.854
+      ],
+      "reps_s": [
+        0.127,
+        0.127,
+        0.127
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 16384,
+      "size_bytes": 16777216,
+      "per_core_kib": 2048.0,
+      "op": "read",
+      "passes": 2145,
+      "median_gb_s": 245.072,
+      "min_gb_s": 244.259,
+      "max_gb_s": 245.432,
+      "reps_gb_s": [
+        244.259,
+        245.072,
+        245.432
+      ],
+      "reps_s": [
+        0.1473,
+        0.1468,
+        0.1466
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 16384,
+      "size_bytes": 16777216,
+      "per_core_kib": 2048.0,
+      "op": "write",
+      "passes": 2145,
+      "median_gb_s": 483.106,
+      "min_gb_s": 478.894,
+      "max_gb_s": 483.497,
+      "reps_gb_s": [
+        483.106,
+        483.497,
+        478.894
+      ],
+      "reps_s": [
+        0.0745,
+        0.0744,
+        0.0751
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 32768,
+      "size_bytes": 33554432,
+      "per_core_kib": 4096.0,
+      "op": "read",
+      "passes": 1072,
+      "median_gb_s": 223.119,
+      "min_gb_s": 222.593,
+      "max_gb_s": 226.204,
+      "reps_gb_s": [
+        226.204,
+        222.593,
+        223.119
+      ],
+      "reps_s": [
+        0.159,
+        0.1616,
+        0.1612
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 32768,
+      "size_bytes": 33554432,
+      "per_core_kib": 4096.0,
+      "op": "write",
+      "passes": 1072,
+      "median_gb_s": 426.759,
+      "min_gb_s": 426.688,
+      "max_gb_s": 428.971,
+      "reps_gb_s": [
+        428.971,
+        426.759,
+        426.688
+      ],
+      "reps_s": [
+        0.0839,
+        0.0843,
+        0.0843
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 49152,
+      "size_bytes": 50331648,
+      "per_core_kib": 6144.0,
+      "op": "read",
+      "passes": 715,
+      "median_gb_s": 185.766,
+      "min_gb_s": 185.618,
+      "max_gb_s": 185.951,
+      "reps_gb_s": [
+        185.618,
+        185.766,
+        185.951
+      ],
+      "reps_s": [
+        0.1939,
+        0.1937,
+        0.1935
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 49152,
+      "size_bytes": 50331648,
+      "per_core_kib": 6144.0,
+      "op": "write",
+      "passes": 715,
+      "median_gb_s": 401.454,
+      "min_gb_s": 400.119,
+      "max_gb_s": 402.221,
+      "reps_gb_s": [
+        400.119,
+        402.221,
+        401.454
+      ],
+      "reps_s": [
+        0.0899,
+        0.0895,
+        0.0896
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 65536,
+      "size_bytes": 67108864,
+      "per_core_kib": 8192.0,
+      "op": "read",
+      "passes": 409,
+      "median_gb_s": 134.435,
+      "min_gb_s": 133.885,
+      "max_gb_s": 134.58,
+      "reps_gb_s": [
+        133.885,
+        134.435,
+        134.58
+      ],
+      "reps_s": [
+        0.205,
+        0.2042,
+        0.2039
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 65536,
+      "size_bytes": 67108864,
+      "per_core_kib": 8192.0,
+      "op": "write",
+      "passes": 298,
+      "median_gb_s": 353.582,
+      "min_gb_s": 346.03,
+      "max_gb_s": 356.41,
+      "reps_gb_s": [
+        346.03,
+        353.582,
+        356.41
+      ],
+      "reps_s": [
+        0.0578,
+        0.0566,
+        0.0561
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 131072,
+      "size_bytes": 134217728,
+      "per_core_kib": 16384.0,
+      "op": "read",
+      "passes": 204,
+      "median_gb_s": 101.99,
+      "min_gb_s": 101.971,
+      "max_gb_s": 102.048,
+      "reps_gb_s": [
+        102.048,
+        101.99,
+        101.971
+      ],
+      "reps_s": [
+        0.2683,
+        0.2685,
+        0.2685
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 8,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "size_kib": 131072,
+      "size_bytes": 134217728,
+      "per_core_kib": 16384.0,
+      "op": "write",
+      "passes": 149,
+      "median_gb_s": 164.55,
+      "min_gb_s": 164.454,
+      "max_gb_s": 165.381,
+      "reps_gb_s": [
+        165.381,
+        164.454,
+        164.55
+      ],
+      "reps_s": [
+        0.1209,
+        0.1216,
+        0.1215
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 64,
+      "size_bytes": 65536,
+      "per_core_kib": 4.0,
+      "op": "read",
+      "passes": 200000,
+      "median_gb_s": 746.904,
+      "min_gb_s": 746.342,
+      "max_gb_s": 747.051,
+      "reps_gb_s": [
+        747.051,
+        746.342,
+        746.904
+      ],
+      "reps_s": [
+        0.0175,
+        0.0176,
+        0.0175
+      ],
+      "bad": 0,
+      "page_faults": 15
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 64,
+      "size_bytes": 65536,
+      "per_core_kib": 4.0,
+      "op": "write",
+      "passes": 200000,
+      "median_gb_s": 1005.661,
+      "min_gb_s": 1005.65,
+      "max_gb_s": 1006.553,
+      "reps_gb_s": [
+        1005.661,
+        1005.65,
+        1006.553
+      ],
+      "reps_s": [
+        0.013,
+        0.013,
+        0.013
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 256,
+      "size_bytes": 262144,
+      "per_core_kib": 16.0,
+      "op": "read",
+      "passes": 200000,
+      "median_gb_s": 817.659,
+      "min_gb_s": 817.516,
+      "max_gb_s": 818.002,
+      "reps_gb_s": [
+        818.002,
+        817.516,
+        817.659
+      ],
+      "reps_s": [
+        0.0641,
+        0.0641,
+        0.0641
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 256,
+      "size_bytes": 262144,
+      "per_core_kib": 16.0,
+      "op": "write",
+      "passes": 200000,
+      "median_gb_s": 1007.554,
+      "min_gb_s": 1007.543,
+      "max_gb_s": 1007.65,
+      "reps_gb_s": [
+        1007.65,
+        1007.543,
+        1007.554
+      ],
+      "reps_s": [
+        0.052,
+        0.052,
+        0.052
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 1024,
+      "size_bytes": 1048576,
+      "per_core_kib": 64.0,
+      "op": "read",
+      "passes": 122070,
+      "median_gb_s": 811.912,
+      "min_gb_s": 811.638,
+      "max_gb_s": 811.927,
+      "reps_gb_s": [
+        811.638,
+        811.912,
+        811.927
+      ],
+      "reps_s": [
+        0.1577,
+        0.1577,
+        0.1576
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 1024,
+      "size_bytes": 1048576,
+      "per_core_kib": 64.0,
+      "op": "write",
+      "passes": 122070,
+      "median_gb_s": 1005.421,
+      "min_gb_s": 1005.383,
+      "max_gb_s": 1005.49,
+      "reps_gb_s": [
+        1005.49,
+        1005.421,
+        1005.383
+      ],
+      "reps_s": [
+        0.1273,
+        0.1273,
+        0.1273
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 4096,
+      "size_bytes": 4194304,
+      "per_core_kib": 256.0,
+      "op": "read",
+      "passes": 30517,
+      "median_gb_s": 655.532,
+      "min_gb_s": 655.425,
+      "max_gb_s": 655.585,
+      "reps_gb_s": [
+        655.532,
+        655.585,
+        655.425
+      ],
+      "reps_s": [
+        0.1953,
+        0.1952,
+        0.1953
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 4096,
+      "size_bytes": 4194304,
+      "per_core_kib": 256.0,
+      "op": "write",
+      "passes": 30517,
+      "median_gb_s": 1007.379,
+      "min_gb_s": 1007.34,
+      "max_gb_s": 1007.381,
+      "reps_gb_s": [
+        1007.381,
+        1007.34,
+        1007.379
+      ],
+      "reps_s": [
+        0.1271,
+        0.1271,
+        0.1271
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 16384,
+      "size_bytes": 16777216,
+      "per_core_kib": 1024.0,
+      "op": "read",
+      "passes": 7629,
+      "median_gb_s": 557.701,
+      "min_gb_s": 553.003,
+      "max_gb_s": 559.005,
+      "reps_gb_s": [
+        559.005,
+        557.701,
+        553.003
+      ],
+      "reps_s": [
+        0.229,
+        0.2295,
+        0.2315
+      ],
+      "bad": 0,
+      "page_faults": 2
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 16384,
+      "size_bytes": 16777216,
+      "per_core_kib": 1024.0,
+      "op": "write",
+      "passes": 7629,
+      "median_gb_s": 1006.309,
+      "min_gb_s": 1006.245,
+      "max_gb_s": 1006.863,
+      "reps_gb_s": [
+        1006.863,
+        1006.245,
+        1006.309
+      ],
+      "reps_s": [
+        0.1271,
+        0.1272,
+        0.1272
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 32768,
+      "size_bytes": 33554432,
+      "per_core_kib": 2048.0,
+      "op": "read",
+      "passes": 1788,
+      "median_gb_s": 482.972,
+      "min_gb_s": 482.558,
+      "max_gb_s": 483.585,
+      "reps_gb_s": [
+        482.558,
+        482.972,
+        483.585
+      ],
+      "reps_s": [
+        0.1243,
+        0.1242,
+        0.1241
+      ],
+      "bad": 0,
+      "page_faults": 1
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 32768,
+      "size_bytes": 33554432,
+      "per_core_kib": 2048.0,
+      "op": "write",
+      "passes": 1788,
+      "median_gb_s": 857.749,
+      "min_gb_s": 857.626,
+      "max_gb_s": 860.095,
+      "reps_gb_s": [
+        857.749,
+        857.626,
+        860.095
+      ],
+      "reps_s": [
+        0.0699,
+        0.07,
+        0.0698
+      ],
+      "bad": 0,
+      "page_faults": 1
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 49152,
+      "size_bytes": 50331648,
+      "per_core_kib": 3072.0,
+      "op": "read",
+      "passes": 1192,
+      "median_gb_s": 416.555,
+      "min_gb_s": 409.922,
+      "max_gb_s": 417.283,
+      "reps_gb_s": [
+        416.555,
+        417.283,
+        409.922
+      ],
+      "reps_s": [
+        0.144,
+        0.1438,
+        0.1464
+      ],
+      "bad": 0,
+      "page_faults": 4
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 49152,
+      "size_bytes": 50331648,
+      "per_core_kib": 3072.0,
+      "op": "write",
+      "passes": 1192,
+      "median_gb_s": 689.781,
+      "min_gb_s": 688.613,
+      "max_gb_s": 691.324,
+      "reps_gb_s": [
+        691.324,
+        688.613,
+        689.781
+      ],
+      "reps_s": [
+        0.0868,
+        0.0871,
+        0.087
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 65536,
+      "size_bytes": 67108864,
+      "per_core_kib": 4096.0,
+      "op": "read",
+      "passes": 409,
+      "median_gb_s": 242.264,
+      "min_gb_s": 239.303,
+      "max_gb_s": 243.638,
+      "reps_gb_s": [
+        239.303,
+        242.264,
+        243.638
+      ],
+      "reps_s": [
+        0.1147,
+        0.1133,
+        0.1127
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 65536,
+      "size_bytes": 67108864,
+      "per_core_kib": 4096.0,
+      "op": "write",
+      "passes": 298,
+      "median_gb_s": 490.946,
+      "min_gb_s": 476.023,
+      "max_gb_s": 492.152,
+      "reps_gb_s": [
+        476.023,
+        492.152,
+        490.946
+      ],
+      "reps_s": [
+        0.042,
+        0.0406,
+        0.0407
+      ],
+      "bad": 0,
+      "page_faults": 0
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 131072,
+      "size_bytes": 134217728,
+      "per_core_kib": 8192.0,
+      "op": "read",
+      "passes": 204,
+      "median_gb_s": 119.42,
+      "min_gb_s": 119.365,
+      "max_gb_s": 119.493,
+      "reps_gb_s": [
+        119.493,
+        119.42,
+        119.365
+      ],
+      "reps_s": [
+        0.2291,
+        0.2293,
+        0.2294
+      ],
+      "bad": 0,
+      "page_faults": 3
+    },
+    {
+      "cores": 16,
+      "cpus": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "size_kib": 131072,
+      "size_bytes": 134217728,
+      "per_core_kib": 8192.0,
+      "op": "write",
+      "passes": 149,
+      "median_gb_s": 156.303,
+      "min_gb_s": 155.816,
+      "max_gb_s": 156.488,
+      "reps_gb_s": [
+        155.816,
+        156.303,
+        156.488
+      ],
+      "reps_s": [
+        0.1283,
+        0.1279,
+        0.1278
+      ],
+      "bad": 0,
+      "page_faults": 0
+    }
+  ]
+}
