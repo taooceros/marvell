@@ -1,0 +1,276 @@
+{
+  "issue": "MRV-330",
+  "ts_utc": "2026-12-03T20:55:38.088979+00:00",
+  "host": "saturn",
+  "cpu": "Intel Xeon Gold 6438M (Sapphire Rapids)",
+  "nic": "Marvell OCTEON 10 CN106xx crb106-pcie (0000:99:00.0 / VF0 0000:99:02.0, PCIe Gen5 x4, NUMA 1)",
+  "pmu": "uncore_iio_1 (CPU 32, 100% non-multiplexed 2-pass)",
+  "edac_before": {
+    "ce": 0,
+    "ue": 0,
+    "dmesg_sei_uer": 0
+  },
+  "edac_after": {
+    "ce": 0,
+    "ue": 0,
+    "dmesg_sei_uer": 0
+  },
+  "runs": [
+    {
+      "mode": "sdp",
+      "window": 1,
+      "frame_bytes": 64,
+      "warmup": 20000,
+      "rounds": 200000,
+      "total_pkts": 220000,
+      "host_stdout_a": "frame 64B window 1 rounds 200000 lost 0 | 0.206 Mmsg/s | RTT us: min 4.28 p50 4.82 p90 4.96 p99 5.02 p99.9 5.87 max 18.35 mean 4.83",
+      "host_stdout_b": "frame 64B window 1 rounds 200000 lost 0 | 0.206 Mmsg/s | RTT us: min 4.19 p50 4.82 p90 4.96 p99 5.02 p99.9 6.39 max 90.72 mean 4.83",
+      "per_pkt": {
+        "out_wr_tlp_0xc1": 1.0165,
+        "out_wr_tlp_0xc2": 9.9949,
+        "out_wr_bytes_0xc0": 8.07,
+        "in_rd_bytes_0x83": 112.0,
+        "in_rd_tlp_0x84": 2.25,
+        "in_rd_tlp_0xc2": 2.25,
+        "in_wr_bytes_0x83": 72.0,
+        "in_wr_tlp_0x84": 2.0
+      },
+      "pass_a": {
+        "in_wr_dw": {
+          "val": 3960000.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_dw": {
+          "val": 6160064.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_dw": {
+          "val": 443742.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_c1_tlp": {
+          "val": 223625.0,
+          "unit": "",
+          "mux_pct": 100.0
+        }
+      },
+      "pass_b": {
+        "in_wr_line_tlp": {
+          "val": 440000.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_line_tlp": {
+          "val": 495004.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_c2_tlp": {
+          "val": 2198889.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_c2_tlp": {
+          "val": 495004.0,
+          "unit": "",
+          "mux_pct": 100.0
+        }
+      }
+    },
+    {
+      "mode": "sdp",
+      "window": 64,
+      "frame_bytes": 64,
+      "warmup": 20000,
+      "rounds": 2000000,
+      "total_pkts": 2020000,
+      "host_stdout_a": "frame 64B window 64 rounds 2000000 lost 0 | 6.869 Mmsg/s | RTT us: min 4.85 p50 7.53 p90 9.27 p99 10.68 p99.9 11.91 max 228.72 mean 7.58",
+      "host_stdout_b": "frame 64B window 64 rounds 2000000 lost 0 | 6.866 Mmsg/s | RTT us: min 4.92 p50 7.55 p90 9.26 p99 10.64 p99.9 11.76 max 20.40 mean 7.59",
+      "per_pkt": {
+        "out_wr_tlp_0xc1": 1.0137,
+        "out_wr_tlp_0xc2": 1.05,
+        "out_wr_bytes_0xc0": 8.9,
+        "in_rd_bytes_0x83": 112.0,
+        "in_rd_tlp_0x84": 2.25,
+        "in_rd_tlp_0xc2": 2.25,
+        "in_wr_bytes_0x83": 72.0,
+        "in_wr_tlp_0x84": 2.0
+      },
+      "pass_a": {
+        "in_wr_dw": {
+          "val": 36360000.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_dw": {
+          "val": 56560064.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_dw": {
+          "val": 4495864.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_c1_tlp": {
+          "val": 2047700.0,
+          "unit": "",
+          "mux_pct": 100.0
+        }
+      },
+      "pass_b": {
+        "in_wr_line_tlp": {
+          "val": 4040000.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_line_tlp": {
+          "val": 4545004.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_c2_tlp": {
+          "val": 2120996.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_c2_tlp": {
+          "val": 4545004.0,
+          "unit": "",
+          "mux_pct": 100.0
+        }
+      }
+    },
+    {
+      "mode": "direct_push_wc",
+      "window": 1,
+      "cell_bytes": 64,
+      "warmup": 20000,
+      "rounds": 200000,
+      "total_pkts": 220000,
+      "host_stdout_a": "reply ring at IOVA 0x1100b40000: 0 polls waited on a missing reply while a later one had landed\ninline movdir64b reply ring window 1 rounds 200000 lost 0 bad 0 torn 0 late 1 (max 3.05 us) | 1.084 Mmsg/s | RTT us: min 0.82 p50 0.90 p90 0.92 p99 0.95 p99.9 1.09 p99.99 3.49 max 12.24 mean 0.90 | polls 99% empty",
+      "host_stdout_b": "reply ring at IOVA 0x1100b40000: 0 polls waited on a missing reply while a later one had landed\ninline movdir64b reply ring window 1 rounds 200000 lost 0 bad 0 torn 0 late 1 (max 2.87 us) | 1.084 Mmsg/s | RTT us: min 0.82 p50 0.90 p90 0.92 p99 0.95 p99.9 1.10 p99.99 3.37 max 7.70 mean 0.90 | polls 99% empty",
+      "per_pkt": {
+        "out_wr_tlp_0xc1": 1.0002,
+        "out_wr_tlp_0xc2": 1.0022,
+        "out_wr_bytes_0xc0": 64.0,
+        "in_rd_bytes_0x83": 0.0,
+        "in_rd_tlp_0x84": 0.0,
+        "in_rd_tlp_0xc2": 0.0,
+        "in_wr_bytes_0x83": 64.0,
+        "in_wr_tlp_0x84": 1.0
+      },
+      "pass_a": {
+        "in_wr_dw": {
+          "val": 3520000.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_dw": {
+          "val": 0.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_dw": {
+          "val": 3520061.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_c1_tlp": {
+          "val": 220050.0,
+          "unit": "",
+          "mux_pct": 100.0
+        }
+      },
+      "pass_b": {
+        "in_wr_line_tlp": {
+          "val": 220002.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_line_tlp": {
+          "val": 0.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_c2_tlp": {
+          "val": 220483.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_c2_tlp": {
+          "val": 0.0,
+          "unit": "",
+          "mux_pct": 100.0
+        }
+      }
+    },
+    {
+      "mode": "direct_push_wc",
+      "window": 64,
+      "cell_bytes": 64,
+      "warmup": 20000,
+      "rounds": 2000000,
+      "total_pkts": 2020000,
+      "host_stdout_a": "reply ring at IOVA 0x1100b40000: 0 polls waited on a missing reply while a later one had landed\ninline movdir64b reply ring window 64 rounds 2000000 lost 0 bad 0 torn 0 late 2 (max 3.01 us) | 15.423 Mmsg/s | RTT us: min 0.45 p50 3.79 p90 4.64 p99 5.00 p99.9 5.48 p99.99 8.21 max 21.81 mean 3.27 | polls 45% empty",
+      "host_stdout_b": "reply ring at IOVA 0x1100b40000: 0 polls waited on a missing reply while a later one had landed\ninline movdir64b reply ring window 64 rounds 2000000 lost 0 bad 0 torn 0 late 3 (max 3.00 us) | 15.597 Mmsg/s | RTT us: min 0.45 p50 3.79 p90 4.65 p99 4.99 p99.9 5.35 p99.99 7.63 max 17.08 mean 3.25 | polls 46% empty",
+      "per_pkt": {
+        "out_wr_tlp_0xc1": 1.0,
+        "out_wr_tlp_0xc2": 1.0002,
+        "out_wr_bytes_0xc0": 64.0,
+        "in_rd_bytes_0x83": 0.0,
+        "in_rd_tlp_0x84": 0.0,
+        "in_rd_tlp_0xc2": 0.0,
+        "in_wr_bytes_0x83": 64.0,
+        "in_wr_tlp_0x84": 1.0
+      },
+      "pass_a": {
+        "in_wr_dw": {
+          "val": 32320000.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_dw": {
+          "val": 0.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_dw": {
+          "val": 32320063.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_c1_tlp": {
+          "val": 2020051.0,
+          "unit": "",
+          "mux_pct": 100.0
+        }
+      },
+      "pass_b": {
+        "in_wr_line_tlp": {
+          "val": 2020005.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_line_tlp": {
+          "val": 0.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "out_wr_c2_tlp": {
+          "val": 2020481.0,
+          "unit": "",
+          "mux_pct": 100.0
+        },
+        "in_rd_c2_tlp": {
+          "val": 0.0,
+          "unit": "",
+          "mux_pct": 100.0
+        }
+      }
+    }
+  ]
+}
