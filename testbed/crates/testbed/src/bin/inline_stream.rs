@@ -48,12 +48,12 @@ mod imp {
     use testbed::Latency;
     use testbed::closed_loop::{Integrity, Replies};
     use testbed::inline::{
-        CORES_OFFSET, Cell, FETCH_CELLS, FETCH_NEXT_OFFSET, FETCH_RING_OFFSET, FETCH_TRIGGER_OFFSET, MAX_CORES,
-        REPLY_CELLS, REPLY_NONE, REPLY_RING_OFFSET, RING_CELLS, RingReplies, SLOT, STREAM_CORES_OFFSET, STREAM_OFFSET,
-        STREAM_RING_OFFSET, TAKEN_OFFSET, next_offset,
+        CORES_OFFSET, Cell, DOORBELL_OFFSET, FETCH_CELLS, FETCH_NEXT_OFFSET, FETCH_RING_OFFSET, FETCH_TRIGGER_OFFSET,
+        MAX_CORES, REPLY_CELLS, REPLY_NONE, REPLY_RING_OFFSET, RING_CELLS, RingReplies, SLOT, STREAM_CORES_OFFSET,
+        STREAM_OFFSET, STREAM_RING_OFFSET, TAKEN_OFFSET, next_offset,
     };
     use testbed::lease::{self, Lease, LeasedSlot};
-    use testbed::mmio::{Mapping, has_movdir64b, movdir64b};
+    use testbed::mmio::{Mapping, has_movdir64b, movdir64b, sfence};
 
     #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
     enum Dir {
@@ -77,6 +77,16 @@ mod imp {
         /// doorbells carrying `--inline` of every `--batch` messages
         /// themselves (`h2c` only; card `--roles fetch`).
         Hybrid,
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+    enum DoorbellMode {
+        /// Inline notification only (single 64 B MOVDIR64B, no separate doorbell).
+        None,
+        /// 64 B MOVDIR64B payload + separate 8 B BAR4 MMIO doorbell (no SFENCE).
+        Unfenced,
+        /// 64 B MOVDIR64B payload + SFENCE + separate 8 B BAR4 MMIO doorbell.
+        Fenced,
     }
 
     #[derive(Parser)]
@@ -123,6 +133,15 @@ mod imp {
         /// it granted this run the slot.
         #[arg(long, default_value = lease::DEFAULT_ADDR)]
         card: String,
+        /// Doorbell ablation mode (MRV-350): none (inline), unfenced (extra MMIO DB), fenced (SFENCE + extra MMIO DB).
+        #[arg(long, value_enum, default_value_t = DoorbellMode::None)]
+        doorbell_mode: DoorbellMode,
+        /// Push-window credit size in 64 B slots for `h2c --via movdir` (default: full RING_CELLS).
+        #[arg(long)]
+        credit_window: Option<u64>,
+        /// Optional burst size B for `h2c --via movdir`: send B cells back-to-back, wait until drained, repeat.
+        #[arg(long)]
+        burst: Option<u64>,
     }
 
     /// The earliest ring sequence a card ring core is still waiting for.
@@ -192,20 +211,50 @@ mod imp {
                 slot.write_u64(REPLY_RING_OFFSET, REPLY_NONE);
                 let start = rdtsc();
                 let lease = slot.lease();
+                let credit_window = args.credit_window.unwrap_or(RING_CELLS as u64).min(RING_CELLS as u64);
+                if let Some(burst) = args.burst {
+                    let mut lats = Vec::new();
+                    let mut stall_ticks_total = 0u64;
+                    let mut sent = 0u64;
+                    let t_all = rdtsc();
+                    while sent < n {
+                        let b = burst.min(n - sent);
+                        let t0 = rdtsc();
+                        let st = send_movdir(slot, cores, base + sent, b, 0, 1, args.doorbell_mode, credit_window)?;
+                        wait_ring_taken(slot, cores, base + sent + b, hz)?;
+                        let t1 = rdtsc();
+                        lats.push(t1 - t0);
+                        stall_ticks_total += st;
+                        sent += b;
+                    }
+                    let total_ticks = rdtsc() - t_all;
+                    let stall_pct = 100.0 * stall_ticks_total as f64 / total_ticks.max(1) as f64;
+                    println!(
+                        "h2c via movdir burst {burst} credit_window {credit_window}, {n} cells: {}, stall {stall_pct:.2}%, \
+                         burst_lat {}",
+                        rate(n, total_ticks, hz),
+                        Latency::from_ticks(lats, hz)
+                    );
+                    return Ok(());
+                }
                 let issued = eal.on_each_lcore(vec![(); senders as usize], |j, ()| {
                     let slot = lease.map_slot(&args.bar)?;
-                    send_movdir(&slot, cores, base, n, j as u64, senders)?;
-                    Ok::<_, String>(rdtsc())
+                    let stall = send_movdir(&slot, cores, base, n, j as u64, senders, args.doorbell_mode, credit_window)?;
+                    Ok::<_, String>((rdtsc(), stall))
                 });
                 let mut last = start;
+                let mut stall_ticks = 0u64;
                 for end in issued {
-                    last = last.max(end?);
+                    let (t, st) = end?;
+                    last = last.max(t);
+                    stall_ticks += st;
                 }
                 wait_ring_taken(slot, cores, base + n, hz)?;
                 let taken = rdtsc() - start;
+                let stall_pct = 100.0 * stall_ticks as f64 / ((last - start).max(1) as f64 * senders as f64);
                 println!(
-                    "h2c via movdir {senders} host cores -> {cores} card ring cores, {n} cells: host issued at {}, card \
-                     took all at {}",
+                    "h2c via movdir {senders} host cores -> {cores} card ring cores, {n} cells (credit_window \
+                     {credit_window}): host issued at {}, card took all at {}, stall {stall_pct:.2}%",
                     rate(n, last - start, hz),
                     rate(n, taken, hz)
                 );
@@ -244,7 +293,7 @@ mod imp {
                     if j == 0 {
                         send_fetch(&slot, &ring, n_fetch, hz)?;
                     } else {
-                        send_movdir(&slot, cores, base, n_movdir, j as u64 - 1, senders)?;
+                        send_movdir(&slot, cores, base, n_movdir, j as u64 - 1, senders, args.doorbell_mode, RING_CELLS as u64)?;
                         if j == 1 {
                             wait_ring_taken(&slot, cores, base + n_movdir, hz)?;
                         }
@@ -291,24 +340,48 @@ mod imp {
 
     /// MOVDIR64B cells `k = lane + 1, lane + 1 + lanes, ...` up to `n` into
     /// the card's BAR4 ring as ring sequence `base + k`.
-    fn send_movdir(slot: &LeasedSlot, cores: usize, base: u64, n: u64, lane: u64, lanes: u64) -> Result<(), String> {
+    fn send_movdir(
+        slot: &LeasedSlot,
+        cores: usize,
+        base: u64,
+        n: u64,
+        lane: u64,
+        lanes: u64,
+        doorbell_mode: DoorbellMode,
+        credit_window: u64,
+    ) -> Result<u64, String> {
         let mut allowed = 0;
+        let mut stall_ticks = 0u64;
         let mut k = lane + 1;
         while k <= n {
             let seq = base + k;
-            // Cell `seq` overwrites `seq - RING_CELLS`, which must be taken.
-            while seq >= allowed {
-                slot.check()?;
-                allowed = card_next(slot, cores) + RING_CELLS as u64;
+            // Cell `seq` overwrites `seq - credit_window`, which must be taken.
+            if seq >= allowed {
+                let t0 = rdtsc();
+                while seq >= allowed {
+                    slot.check()?;
+                    allowed = card_next(slot, cores) + credit_window;
+                }
+                stall_ticks += rdtsc() - t0;
             }
             let cell = Cell::new(seq, k, 1);
             slot.check()?;
             // SAFETY: a 64 B-aligned cell inside the mapped slot; MOVDIR64B
             // support was checked.
             unsafe { movdir64b(slot.as_ptr().add(Cell::offset(seq)), &cell) };
+            match doorbell_mode {
+                DoorbellMode::None => {}
+                DoorbellMode::Unfenced => {
+                    slot.write_u64(DOORBELL_OFFSET, seq);
+                }
+                DoorbellMode::Fenced => {
+                    sfence();
+                    slot.write_u64(DOORBELL_OFFSET, seq);
+                }
+            }
             k += lanes;
         }
-        Ok(())
+        Ok(stall_ticks)
     }
 
     /// Wait (at most 1 s) until the card's ring cores took every cell up to
@@ -660,7 +733,7 @@ mod imp {
             }
             match &requests {
                 None => {
-                    send_movdir(&slot, ring_cores, base, n, 0, 1)?;
+                    send_movdir(&slot, ring_cores, base, n, 0, 1, args.doorbell_mode, RING_CELLS as u64)?;
                     wait_ring_taken(&slot, ring_cores, base + n, hz)?;
                 }
                 Some(ring) if args.via == Via::Hybrid => {

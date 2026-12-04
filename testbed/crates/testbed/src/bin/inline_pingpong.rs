@@ -31,8 +31,8 @@ mod imp {
     use testbed::Latency;
     use testbed::closed_loop::{ClosedLoop, FrameReplies, Integrity, Outcome, Replies, Reply};
     use testbed::inline::{
-        CORES_OFFSET, Cell, DONE_OFFSET, MAX_CORES, READY, READY_OFFSET, REPLY_CELLS, REPLY_PULL, REPLY_RING_OFFSET,
-        RING_CELLS, RingReplies, SLOT, next_offset,
+        CORES_OFFSET, Cell, DONE_OFFSET, DOORBELL_OFFSET, MAX_CORES, READY, READY_OFFSET, REPLY_CELLS, REPLY_PULL,
+        REPLY_RING_OFFSET, RING_CELLS, RingReplies, SLOT, next_offset,
     };
     use testbed::lease::{self, Lease, LeasedSlot};
     use testbed::mmio::{has_movdir64b, movdir64b, sfence};
@@ -50,19 +50,32 @@ mod imp {
         Pull,
     }
 
+    #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+    enum DoorbellMode {
+        /// Inline notification only (single 64 B MOVDIR64B, no separate doorbell).
+        None,
+        /// 64 B MOVDIR64B payload + separate 8 B BAR4 MMIO doorbell (no SFENCE).
+        Unfenced,
+        /// 64 B MOVDIR64B payload + SFENCE + separate 8 B BAR4 MMIO doorbell.
+        Fenced,
+    }
+
     #[derive(Parser)]
     struct Args {
         /// Measured round trips (after warmup).
         #[arg(long, short = 'n', default_value_t = 1_000_000)]
         rounds: u64,
         /// Requests kept outstanding.
-        #[arg(long, short = 'w', default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..=1024))]
+        #[arg(long, short = 'w', default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..=4095))]
         window: u64,
         #[arg(long, default_value_t = 20_000)]
         warmup: u64,
         /// SFENCE after every cell (source-side ordering, for comparison).
         #[arg(long)]
         fence: bool,
+        /// Doorbell ablation mode (MRV-350): none (inline), unfenced (extra MMIO DB), fenced (SFENCE + extra MMIO DB).
+        #[arg(long, value_enum, default_value_t = DoorbellMode::None)]
+        doorbell_mode: DoorbellMode,
         #[arg(long, value_enum, default_value_t = ReplyPath::Sdp)]
         reply: ReplyPath,
         /// PF BAR4 (sysfs resource file; chowned by bench/host_dpdk_up.sh).
@@ -170,7 +183,12 @@ mod imp {
                 outcome?
             }
         };
-        let mode = if args.fence { "movdir64b+sfence" } else { "movdir64b" };
+        let mode = match args.doorbell_mode {
+            DoorbellMode::None if args.fence => "movdir64b+sfence",
+            DoorbellMode::None => "movdir64b",
+            DoorbellMode::Unfenced => "movdir64b+db",
+            DoorbellMode::Fenced => "movdir64b+sfence+db",
+        };
         let reply = match args.reply {
             ReplyPath::Sdp => "sdp".to_owned(),
             ReplyPath::Ring => "ring".to_owned(),
@@ -256,8 +274,19 @@ mod imp {
             // SAFETY: the offset is a 64 B-aligned cell inside the mapped slot, and
             // MOVDIR64B support was checked above.
             unsafe { movdir64b(slot.as_ptr().add(Cell::offset(base + seq)), &cell) };
-            if args.fence {
-                sfence();
+            match args.doorbell_mode {
+                DoorbellMode::None => {
+                    if args.fence {
+                        sfence();
+                    }
+                }
+                DoorbellMode::Unfenced => {
+                    slot.write_u64(DOORBELL_OFFSET, base + seq);
+                }
+                DoorbellMode::Fenced => {
+                    sfence();
+                    slot.write_u64(DOORBELL_OFFSET, base + seq);
+                }
             }
             Ok(())
         })

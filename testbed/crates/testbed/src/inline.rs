@@ -98,6 +98,10 @@ pub const FETCH_CELLS: usize = 16384;
 /// takes, so the card must run no ring cores), and the fetch core reads only
 /// the requests the latest doorbell says are published.
 pub const FETCH_TRIGGER_OFFSET: usize = READY_OFFSET + 160;
+/// Unused word 7 of control cell 2 (distinct 64 B BAR4 cache line from all
+/// request cells), used as a separate MMIO doorbell register in MRV-350
+/// inline-notification vs separate-doorbell ablations.
+pub const DOORBELL_OFFSET: usize = READY_OFFSET + 184;
 
 /// "INLINERD": written by the card after it claims the slot, cleared before it releases it.
 pub const READY: u64 = u64::from_le_bytes(*b"INLINERD");
