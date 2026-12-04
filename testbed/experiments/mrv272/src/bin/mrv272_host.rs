@@ -564,7 +564,124 @@ mod imp {
             pf0 = rt::PageFaults::snapshot()?;
             t_m0 = Instant::now();
         }
+        let use_fast_oneway = args.work_mode == WorkMode::Oneway
+            && pace_ticks_per_pkt == 0.0
+            && args.count == 0
+            && args.pause_at_ms == 0
+            && args.trace_ms == 0
+            && flows_per_worker.is_power_of_two()
+            && nb_workers.is_power_of_two()
+            && max_win >= 64
+            && (64 % tx_batch) == 0;
 
+        if use_fast_oneway {
+            const CHUNK: usize = 64;
+            let fpw_mask = flows_per_worker - 1;
+            let w_mask = nb_workers - 1;
+            let n_batches = CHUNK / tx_batch;
+            let per_ring_step = (CHUNK / nb_workers).max(tx_batch) as u64;
+            let no_sfence = args.tx_no_sfence;
+            let mut check_acc = 4096u64;
+            let mut spin_ctr = 0u32;
+
+            loop {
+                if check_acc >= 4096 {
+                    check_acc = 0;
+                    let now = Instant::now();
+                    if !measured && now.duration_since(t_start) >= warmup {
+                        let _ = rpc_cmd(&args.rpc, "SNAP0")?;
+                        hpmu0 = pmu.snap().map_err(|e| -> Box<dyn Error> { e.into() })?;
+                        pf0 = rt::PageFaults::snapshot()?;
+                        t_m0 = Instant::now();
+                        done_m0 = done_total;
+                        sent_m0 = sent_total;
+                        measured = true;
+                        nbr_measuring.store(true, Ordering::Release);
+                    } else if measured && now.duration_since(t_m0) >= dur {
+                        break;
+                    }
+                    slot.check()?;
+                }
+
+                // Only reload PCIe credit lines when cached window budget < CHUNK (64)
+                // or the next ring approaches max_per_ring.
+                let mut avail = max_win.saturating_sub(sent_total.saturating_sub(done_total)) as usize;
+                let ring_near_full = ring_seq[next_w].saturating_sub(ring_done[next_w]) + per_ring_step > max_per_ring;
+                if avail < CHUNK || ring_near_full {
+                    let cr = read_credits(mz_va, nb_workers);
+                    let mut sum = 0u64;
+                    for w in 0..nb_workers {
+                        if cr[w] > ring_done[w] {
+                            ring_done[w] = cr[w];
+                        }
+                        sum += ring_done[w];
+                    }
+                    done_total = sum;
+                    avail = max_win.saturating_sub(sent_total.saturating_sub(done_total)) as usize;
+                    let still_full = ring_seq[next_w].saturating_sub(ring_done[next_w]) + per_ring_step > max_per_ring;
+                    if avail < CHUNK || still_full {
+                        spin_ctr = spin_ctr.wrapping_add(1);
+                        if (spin_ctr & 255) == 0 {
+                            check_acc = 4096;
+                        }
+                        std::hint::spin_loop();
+                        continue;
+                    }
+                }
+                spin_ctr = 0;
+
+                if tx_batch == 1 {
+                    for _ in 0..CHUNK {
+                        let w = next_w;
+                        next_w = (w + 1) & w_mask;
+                        let rseq = ring_seq[w] + 1;
+                        ring_seq[w] = rseq;
+                        let fi = worker_flow_idx[w];
+                        worker_flow_idx[w] = (fi + 1) & fpw_mask;
+                        let fid = (w + fi * nb_workers) as u16;
+                        let slot_idx = ((rseq - 1) as usize) & RING_MASK;
+                        let p = unsafe { bar_va.add(w * RING_BYTES + slot_idx * CELL_STRIDE) };
+                        let phase = phase_bit_for_seq(rseq);
+                        let cell = encode_toggle_cell64(&base_hdr, rseq, fid, phase);
+                        unsafe { movdir64b(p, &cell) };
+                    }
+                } else {
+                    for _ in 0..n_batches {
+                        let w = next_w;
+                        next_w = (w + 1) & w_mask;
+                        let base_rseq = ring_seq[w] + 1;
+                        ring_seq[w] += tx_batch as u64;
+                        let base_fidx = worker_flow_idx[w];
+                        worker_flow_idx[w] = (base_fidx + tx_batch) & fpw_mask;
+                        let ring_ptr = unsafe { bar_va.add(w * RING_BYTES) };
+                        for k in 1..tx_batch {
+                            let rseq = base_rseq + k as u64;
+                            let fi = (base_fidx + k) & fpw_mask;
+                            let fid = (w + fi * nb_workers) as u16;
+                            let slot_idx = ((rseq - 1) as usize) & RING_MASK;
+                            let p = unsafe { ring_ptr.add(slot_idx * CELL_STRIDE) };
+                            let phase = phase_bit_for_seq(rseq);
+                            let cell = encode_toggle_cell64(&base_hdr, rseq, fid, phase);
+                            unsafe { movdir64b(p, &cell) };
+                        }
+                        if !no_sfence {
+                            unsafe { std::arch::x86_64::_mm_sfence() };
+                        }
+                        {
+                            let rseq = base_rseq;
+                            let fid = (w + base_fidx * nb_workers) as u16;
+                            let slot_idx = ((rseq - 1) as usize) & RING_MASK;
+                            let p = unsafe { ring_ptr.add(slot_idx * CELL_STRIDE) };
+                            let phase = phase_bit_for_seq(rseq);
+                            let cell = encode_toggle_cell64(&base_hdr, rseq, fid, phase);
+                            unsafe { movdir64b(p, &cell) };
+                        }
+                    }
+                }
+                sent_total += CHUNK as u64;
+                check_acc += CHUNK as u64;
+            }
+        } else {
         loop {
             if args.count > 0 {
                 if sent_total >= args.count {
@@ -772,6 +889,7 @@ mod imp {
                     }
                 }
             }
+        }
         }
         nbr_measuring.store(false, Ordering::Release);
 
