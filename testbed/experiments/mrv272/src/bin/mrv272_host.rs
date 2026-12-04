@@ -122,6 +122,9 @@ mod imp {
         /// Measure solo idle `cpu48` 16 MiB L3 pointer-chase latency for N ms without touching CN106 (`0` = off).
         #[arg(long, default_value_t = 0)]
         solo_neighbor_ms: u64,
+        /// Host TX trailing-first batch size `B` per card-core ring (`1` = normal FIFO, `>=2` = write trailing `B-1` slots, `sfence`, then head slot `0`).
+        #[arg(long, default_value_t = 1)]
+        tx_batch: usize,
     }
 
     fn pin_cpu(cpu: usize) {
@@ -522,6 +525,12 @@ mod imp {
         let mut torn = 0u64;
         let mut ooo = 0u64;
         let mut next_flow = 0usize;
+        let mut next_w = 0usize;
+        let mut worker_flow_idx = [0usize; MAX_CARD_CORES];
+        let flows_per_worker = (eff_flows / nb_workers).max(1);
+        let tx_batch = (args.tx_batch.max(1) as u64)
+            .min(args.window.max(1))
+            .min((RING_SLOTS / 2) as u64) as usize;
 
         let max_win = args.window.max(1);
         let max_per_ring = (RING_SLOTS / 2) as u64;
@@ -648,38 +657,114 @@ mod imp {
             if args.count > 0 {
                 budget = budget.min((args.count - sent_total) as usize);
             }
-            let n = if pace_ticks_per_pkt > 0.0 {
-                1usize
-            } else {
-                budget.min(16)
-            };
-
-            for _ in 0..n {
-                let (w, fid) = match args.topo {
-                    Topo::Sf1c => (0usize, 0u16),
-                    Topo::Mf4c => {
-                        let f = next_flow as u16;
-                        let w_idx = (f as usize) & 3;
-                        if ring_seq[w_idx].saturating_sub(ring_done[w_idx]) >= max_per_ring {
-                            break;
-                        }
-                        next_flow = (next_flow + 1) % eff_flows;
-                        (w_idx, f)
-                    }
+            if tx_batch <= 1 {
+                let n = if pace_ticks_per_pkt > 0.0 {
+                    1usize
+                } else {
+                    budget.min(16)
                 };
-                ring_seq[w] += 1;
-                let rseq = ring_seq[w];
-                let slot_idx = ((rseq - 1) as usize) & RING_MASK;
-                let p = unsafe { bar_va.add(w * RING_BYTES + slot_idx * CELL_STRIDE) };
-                let phase = phase_bit_for_seq(rseq);
-                let cell = encode_toggle_cell64(&base_hdr, rseq, fid, phase);
-                if args.work_mode == WorkMode::Closed {
-                    tx_tsc[w * RING_SLOTS + slot_idx] = rdtsc();
+                for _ in 0..n {
+                    let (w, fid) = match args.topo {
+                        Topo::Sf1c => (0usize, 0u16),
+                        Topo::Mf4c => {
+                            let f = next_flow as u16;
+                            let w_idx = (f as usize) & 3;
+                            if ring_seq[w_idx].saturating_sub(ring_done[w_idx]) >= max_per_ring {
+                                break;
+                            }
+                            next_flow = (next_flow + 1) % eff_flows;
+                            (w_idx, f)
+                        }
+                    };
+                    ring_seq[w] += 1;
+                    let rseq = ring_seq[w];
+                    let slot_idx = ((rseq - 1) as usize) & RING_MASK;
+                    let p = unsafe { bar_va.add(w * RING_BYTES + slot_idx * CELL_STRIDE) };
+                    let phase = phase_bit_for_seq(rseq);
+                    let cell = encode_toggle_cell64(&base_hdr, rseq, fid, phase);
+                    if args.work_mode == WorkMode::Closed {
+                        tx_tsc[w * RING_SLOTS + slot_idx] = rdtsc();
+                    }
+                    unsafe { movdir64b(p, &cell) };
+                    sent_total += 1;
+                    if pace_ticks_per_pkt > 0.0 {
+                        next_send_tsc += pace_ticks_per_pkt;
+                    }
                 }
-                unsafe { movdir64b(p, &cell) };
-                sent_total += 1;
-                if pace_ticks_per_pkt > 0.0 {
-                    next_send_tsc += pace_ticks_per_pkt;
+            } else if budget >= tx_batch {
+                let max_batches = if pace_ticks_per_pkt > 0.0 {
+                    1usize
+                } else {
+                    (16 / tx_batch).max(1)
+                };
+                for _ in 0..max_batches {
+                    if budget < tx_batch {
+                        break;
+                    }
+                    let w = match args.topo {
+                        Topo::Sf1c => 0usize,
+                        Topo::Mf4c => {
+                            let w_idx = next_w;
+                            if ring_seq[w_idx].saturating_sub(ring_done[w_idx]) + (tx_batch as u64)
+                                > max_per_ring
+                            {
+                                break;
+                            }
+                            next_w = (next_w + 1) % nb_workers;
+                            w_idx
+                        }
+                    };
+                    let base_rseq = ring_seq[w] + 1;
+                    ring_seq[w] += tx_batch as u64;
+                    let base_fidx = worker_flow_idx[w];
+                    worker_flow_idx[w] = (base_fidx + tx_batch) % flows_per_worker;
+                    let t0 = if args.work_mode == WorkMode::Closed {
+                        rdtsc()
+                    } else {
+                        0
+                    };
+                    // Trailing-first: publish slots `1..tx_batch` BEFORE head slot `0` (which card polls).
+                    for k in 1..tx_batch {
+                        let rseq = base_rseq + k as u64;
+                        let fid = match args.topo {
+                            Topo::Sf1c => 0u16,
+                            Topo::Mf4c => {
+                                let fi = (base_fidx + k) % flows_per_worker;
+                                (w + fi * nb_workers) as u16
+                            }
+                        };
+                        let slot_idx = ((rseq - 1) as usize) & RING_MASK;
+                        let p = unsafe { bar_va.add(w * RING_BYTES + slot_idx * CELL_STRIDE) };
+                        let phase = phase_bit_for_seq(rseq);
+                        let cell = encode_toggle_cell64(&base_hdr, rseq, fid, phase);
+                        if args.work_mode == WorkMode::Closed {
+                            tx_tsc[w * RING_SLOTS + slot_idx] = t0;
+                        }
+                        unsafe { movdir64b(p, &cell) };
+                    }
+                    // Strict store barrier so all trailing slots enter PCIe before head slot `0`.
+                    unsafe { std::arch::x86_64::_mm_sfence() };
+                    // Finally write head slot `0`, waking the polling card core onto the already-landed batch.
+                    {
+                        let rseq = base_rseq;
+                        let fid = match args.topo {
+                            Topo::Sf1c => 0u16,
+                            Topo::Mf4c => (w + base_fidx * nb_workers) as u16,
+                        };
+                        let slot_idx = ((rseq - 1) as usize) & RING_MASK;
+                        let p = unsafe { bar_va.add(w * RING_BYTES + slot_idx * CELL_STRIDE) };
+                        let phase = phase_bit_for_seq(rseq);
+                        let cell = encode_toggle_cell64(&base_hdr, rseq, fid, phase);
+                        if args.work_mode == WorkMode::Closed {
+                            tx_tsc[w * RING_SLOTS + slot_idx] = t0;
+                        }
+                        unsafe { movdir64b(p, &cell) };
+                    }
+                    sent_total += tx_batch as u64;
+                    budget -= tx_batch;
+                    if pace_ticks_per_pkt > 0.0 {
+                        next_send_tsc += pace_ticks_per_pkt * tx_batch as f64;
+                    }
                 }
             }
         }
@@ -801,7 +886,7 @@ mod imp {
             String::new()
         };
         println!(
-            "MRV272_RESULT {{\"exp\":\"{}\",\"rep\":{},\"topo\":\"{}\",\"work_mode\":\"{}\",\"card_cores\":{},\"msg_bytes\":64,\"window\":{},\"flows\":{},\"pace_mpps\":{:.2},\"dt_s\":{dt_s:.6},\"sent_win\":{sent_win},\"done_win\":{done_win},\"mpps\":{mpps:.3},\"gbps\":{gbps:.3},\"p50_ns\":{p50:.1},\"p99_ns\":{p99:.1},\"p999_ns\":{p999:.1},\"lat_samples\":{},\"lost\":{lost},\"bad\":{bad},\"torn\":{torn},\"ooo\":{ooo},\"minor_pf\":{minor_pf},\"major_pf\":{major_pf},\"host_min_pct\":{host_min_pct:.3},\"host_pmu\":{hpmu_json},\"card\":{card_snap}{trace_json}{nbr_json}}}",
+            "MRV272_RESULT {{\"exp\":\"{}\",\"rep\":{},\"topo\":\"{}\",\"work_mode\":\"{}\",\"card_cores\":{},\"msg_bytes\":64,\"window\":{},\"tx_batch\":{},\"flows\":{},\"pace_mpps\":{:.2},\"dt_s\":{dt_s:.6},\"sent_win\":{sent_win},\"done_win\":{done_win},\"mpps\":{mpps:.3},\"gbps\":{gbps:.3},\"p50_ns\":{p50:.1},\"p99_ns\":{p99:.1},\"p999_ns\":{p999:.1},\"lat_samples\":{},\"lost\":{lost},\"bad\":{bad},\"torn\":{torn},\"ooo\":{ooo},\"minor_pf\":{minor_pf},\"major_pf\":{major_pf},\"host_min_pct\":{host_min_pct:.3},\"host_pmu\":{hpmu_json},\"card\":{card_snap}{trace_json}{nbr_json}}}",
             args.exp,
             args.rep,
             args.topo.as_str(),
@@ -811,6 +896,7 @@ mod imp {
             },
             nb_workers,
             args.window,
+            tx_batch,
             eff_flows,
             args.pace_mpps,
             lats.len(),
