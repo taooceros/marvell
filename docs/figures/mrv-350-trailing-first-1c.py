@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""MRV-350: Large-window (W=2048, credit_step=64, --tx-mode none, --tx-no-sfence)
-1-core (1C) pure single-core ceiling (B=1..64) + 4-core (4C) large-ring control (B=1,4,16,64).
-Shows both the 1C HW-prefetch vs SW-pipelining hierarchy and the 4C W=2048 CHA TOR explosion (475 entries!).
+"""MRV-350: Combined 1C + 4C on the SAME axes (W=2048, credit_step=64, --tx-mode none, --tx-no-sfence).
+Putting 1C and 4C together immediately exposes Normal-WB's negative core scaling
+(4C WB B=1: 53.4 Mpps < 1C WB B=1: 56.4 Mpps, with CHA exploding 82x to 474!)
+vs MT_NORMAL_NC's clean 3.27x scaling (30.5 -> 99.7 Mpps at B=1, up to 119.3 Mpps at B=64).
 """
 import json
 import statistics
@@ -19,6 +20,7 @@ OUT_SVG = ROOT / "docs/figures/mrv-350-trailing-first-1c.svg"
 
 B1C = [1, 2, 4, 8, 16, 32, 64]
 B4C = [1, 4, 16, 64]
+X4C = [0, 2, 4, 6]
 
 
 def load_grouped():
@@ -36,116 +38,103 @@ def med(by_exp, exp, fn):
 def main():
     by_exp = load_grouped()
     x1 = np.arange(len(B1C))
-    x4 = np.arange(len(B4C))
 
     # 1C W=2048
     wb_1c = [med(by_exp, f"c1_oneway_wb_u1_w2048_b{b}", lambda r: r["mpps"]) for b in B1C]
     nc_1c = [med(by_exp, f"c1_oneway_nc_u1_w2048_b{b}", lambda r: r["mpps"]) for b in B1C]
     a4_1c = [med(by_exp, f"c1_oneway_nc_adaptu4_w2048_b{b}", lambda r: r["mpps"]) for b in B1C]
-    wb_1c_inv = [med(by_exp, f"c1_oneway_wb_u1_w2048_b{b}", lambda r: r["l2d_inval_per_pkt"]) for b in B1C]
-    nc_1c_inv = [med(by_exp, f"c1_oneway_nc_u1_w2048_b{b}", lambda r: r["l2d_inval_per_pkt"]) for b in B1C]
+    wb_1c_cha = [med(by_exp, f"c1_oneway_wb_u1_w2048_b{b}", lambda r: r["cha_wcilf_occ_avg"]) for b in B1C]
+    nc_1c_cha = [med(by_exp, f"c1_oneway_nc_u1_w2048_b{b}", lambda r: r["cha_wcilf_occ_avg"]) for b in B1C]
 
     # 4C W=2048
     wb_4c = [med(by_exp, f"c4_oneway_wb_u1_w2048_b{b}", lambda r: r["mpps"]) for b in B4C]
     nc_4c = [med(by_exp, f"c4_oneway_nc_u1_w2048_b{b}", lambda r: r["mpps"]) for b in B4C]
     wb_4c_cha = [med(by_exp, f"c4_oneway_wb_u1_w2048_b{b}", lambda r: r["cha_wcilf_occ_avg"]) for b in B4C]
     nc_4c_cha = [med(by_exp, f"c4_oneway_nc_u1_w2048_b{b}", lambda r: r["cha_wcilf_occ_avg"]) for b in B4C]
-    wb_4c_inv = [med(by_exp, f"c4_oneway_wb_u1_w2048_b{b}", lambda r: r["l2d_inval_per_pkt"]) for b in B4C]
-    nc_4c_inv = [med(by_exp, f"c4_oneway_nc_u1_w2048_b{b}", lambda r: r["l2d_inval_per_pkt"]) for b in B4C]
 
-    print("=== 1C W=2048 (NO-ETH, NO-SFENCE, credit_step=64, n=3, lost=0) ===")
-    for i, b in enumerate(B1C):
-        print(f"1C B={b:<2d} | WB u1={wb_1c[i]:5.2f} (L2inv={wb_1c_inv[i]:.3f}) | NC adapt-u4={a4_1c[i]:5.2f} | NC u1={nc_1c[i]:5.2f} (L2inv={nc_1c_inv[i]:.4f})")
-    print("=== 4C W=2048 Large-Ring Control (512 slots/core, n=3, lost=0) ===")
-    for i, b in enumerate(B4C):
-        print(f"4C B={b:<2d} | WB u1={wb_4c[i]:6.2f} (CHA={wb_4c_cha[i]:6.1f}, L2inv={wb_4c_inv[i]:.3f}) | NC u1={nc_4c[i]:6.2f} (CHA={nc_4c_cha[i]:5.1f}, L2inv={nc_4c_inv[i]:.4f})")
-
-    fig, axes = plt.subplots(1, 3, figsize=(16.2, 5.1), dpi=180)
+    fig, axes = plt.subplots(1, 2, figsize=(14.4, 5.4), dpi=180)
     fig.suptitle(
-        "MRV-350：大窗口 W=2048 + 严格 64 包 Credit 聚合 — 1 核纯卡侧天花板 vs 4 核大 Ring CHA TOR 爆仓\n"
-        "(纯 PCIe BAR4 --tx-mode none, --tx-no-sfence, 64 B, credit_step=64, n=3 中位数, lost=bad=torn=0)",
-        fontsize=11.3, fontweight="bold", y=0.99,
+        "MRV-350：1 卡核 vs 4 卡核同图对比 (W=2048, credit_step=64, 去 NIX0, 去 SFENCE)\n"
+        "Normal-WB 从 1C→4C 竟出现负扩展 (56.4→53.4 Mpps) 且爆占 475 条 Host CHA；MT_NORMAL_NC 线性扩展 3.3× 至 119 Mpps",
+        fontsize=11.0, fontweight="bold", y=0.99,
     )
 
-    # Panel (a): 1C W=2048 Throughput across B=1..64
+    # Panel (a): 1C + 4C Throughput overlaid on the SAME axes
     ax = axes[0]
-    ax.plot(x1, wb_1c, "s-", color="#d62728", lw=2.4, ms=6.2, label="1C Normal-WB (u1, 硬件预取 ON)")
-    ax.plot(x1, a4_1c, "^-", color="#0284c7", lw=2.4, ms=6.2, label="1C MT_NORMAL_NC (adapt-u4, 手动 MLP=4)")
-    ax.plot(x1, nc_1c, "o--", color="#1f77b4", lw=2.3, ms=5.8, label="1C MT_NORMAL_NC (u1, 无硬件预取)")
+    ax.plot(X4C, nc_4c, "o-", color="#1d4ed8", lw=2.8, ms=7.2, label="4C MT_NORMAL_NC (u1)")
+    ax.plot(X4C, wb_4c, "s-", color="#dc2626", lw=2.8, ms=7.0, label="4C Normal-WB (u1)")
+    ax.plot(x1, wb_1c, "s--", color="#f87171", lw=2.1, ms=5.5, label="1C Normal-WB (u1, 硬件预取 ON)")
+    ax.plot(x1, a4_1c, "^-.", color="#0284c7", lw=2.1, ms=5.8, label="1C MT_NORMAL_NC (adapt-u4, MLP=4)")
+    ax.plot(x1, nc_1c, "o:", color="#60a5fa", lw=2.1, ms=5.4, label="1C MT_NORMAL_NC (u1, 无预取)")
 
-    ax.annotate("1C 下 Host(120M) 永远快于单卡核\nring 常满 (empty≈0.1), 无监听悬崖!\nWB 凭硬件预取跑 55–72 Mpps\n(仍伴随 0.89–0.99 L2失效/包)",
-                xy=(2, wb_1c[2]), xytext=(0.15, 76),
-                arrowprops=dict(arrowstyle="->", color="#991b1b", lw=1.1),
-                fontsize=7.2, color="#991b1b", fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="none", alpha=0.88))
-    ax.annotate("NC adapt-u4 恒定 42.5 Mpps\n(+39% vs NC u1 30.5, 零 L2 失效)",
-                xy=(4, a4_1c[4]), xytext=(1.55, 13.5),
+    # Direct numeric labels on key 4C points
+    for xi, y in zip(X4C, nc_4c):
+        off = 4.0 if xi != 6 else -9.0
+        ax.text(xi, y + off, f"{y:.1f}", ha="center", va="bottom", fontsize=8.0, color="#1e3a8a", fontweight="bold")
+    for xi, y in zip(X4C, wb_4c):
+        off = -9.5 if xi in (0, 2) else (4.2 if xi == 6 else 3.5)
+        ax.text(xi, y + off, f"{y:.1f}", ha="center", va="bottom", fontsize=8.0, color="#991b1b", fontweight="bold")
+
+    ax.annotate("NC 1C→4C 正扩展 3.27×!\n30.5 → 99.7 Mpps (B=1)",
+                xy=(0, nc_4c[0]), xytext=(0.45, 110),
+                arrowprops=dict(arrowstyle="->", color="#1d4ed8", lw=1.2),
+                fontsize=7.6, color="#1d4ed8", fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.88))
+    ax.annotate("WB 1C→4C 负扩展!\nB=1: 4C 53.4 < 1C 56.4\nB=4: 4C 52.4 < 1C 54.8\n(4核反而比1核慢!)",
+                xy=(0, wb_4c[0]), xytext=(0.65, 65),
+                arrowprops=dict(arrowstyle="->", color="#b91c1c", lw=1.2),
+                fontsize=7.6, color="#b91c1c", fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.88))
+    ax.annotate("1C NC adapt-u4: 42.5 (+39%)\n1C NC u1: 30.5 (全程零 L2 失效)",
+                xy=(3, a4_1c[3]), xytext=(1.55, 9.5),
                 arrowprops=dict(arrowstyle="->", color="#0284c7", lw=1.1),
-                fontsize=7.3, color="#0284c7", fontweight="bold",
+                fontsize=7.5, color="#0284c7", fontweight="bold",
                 bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="none", alpha=0.88))
 
     ax.set_xticks(x1)
     ax.set_xticklabels([str(b) for b in B1C])
-    ax.set_xlabel("Host TX 尾槽先写批次大小 B (槽/核)")
-    ax.set_ylabel("单卡核纯 PCIe BAR4 吞吐量 (Mpps)")
-    ax.set_ylim(0, 112)
-    ax.set_title("(a) 1 卡核 (W=2048)：单核满队列天花板与 B 无关")
-    ax.legend(loc="upper right", fontsize=6.8, frameon=True)
+    ax.set_xlabel("Host TX 尾槽先写批次大小 B (槽/核; W=2048)")
+    ax.set_ylabel("纯 PCIe BAR4 吞吐量 (Mpps)")
+    ax.set_ylim(0, 162)
+    ax.set_title("(a) 1C 与 4C 吞吐同图对比：WB 负扩展 vs NC 3.3× 扩展")
+    ax.legend(loc="upper center", ncol=2, fontsize=7.0, frameon=True)
     ax.grid(True, alpha=0.3)
 
-    # Panel (b): 4C W=2048 Throughput (Large Ring Control, 512 slots/core!)
+    # Panel (b): 1C + 4C Host CHA_WCILF_OCC overlaid on the SAME axes
     ax = axes[1]
-    w = 0.34
-    b1 = ax.bar(x4 - w / 2, wb_4c, width=w, color="#dc2626", alpha=0.88, label="4C Normal-WB (u1)")
-    b2 = ax.bar(x4 + w / 2, nc_4c, width=w, color="#2563eb", alpha=0.88, label="4C MT_NORMAL_NC (u1)")
-    for bars in (b1, b2):
-        for bar in bars:
-            h = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, h + 1.8, f"{h:.1f}",
-                    ha="center", va="bottom", fontsize=8.0, fontweight="bold")
+    ax.plot(X4C, wb_4c_cha, "s-", color="#dc2626", lw=2.8, ms=7.2, label="4C Normal-WB Host CHA 占用")
+    ax.plot(X4C, nc_4c_cha, "o-", color="#1d4ed8", lw=2.5, ms=6.8, label="4C MT_NORMAL_NC Host CHA 占用")
+    ax.plot(x1, wb_1c_cha, "s--", color="#f87171", lw=2.0, ms=5.0, label="1C Normal-WB Host CHA 占用 (5.5–7.5)")
+    ax.plot(x1, nc_1c_cha, "o:", color="#60a5fa", lw=2.0, ms=5.0, label="1C MT_NORMAL_NC Host CHA 占用 (3.1)")
+    ax.axhline(526, color="#7c3aed", ls="--", lw=1.6, label="MRV-323 Neighbor L3 5.7× 拐点 (526 条)")
 
-    ax.annotate("即使把 ring 放大到 W=2048:\n4 核(>200M) 仍追上 1 Host 核!\nB=1/4: NC 99.7 vs WB 53.4 (1.87×)",
-                xy=(0, nc_4c[0]), xytext=(0.05, 121),
+    for xi, y in zip(X4C, wb_4c_cha):
+        ax.text(xi, y + 14, f"{y:.0f}", ha="center", va="bottom", fontsize=8.2, color="#991b1b", fontweight="bold")
+    for xi, y in zip(X4C, nc_4c_cha):
+        off = 14 if xi != 6 else 26
+        ax.text(xi, y + off, f"{y:.0f}", ha="center", va="bottom", fontsize=8.0, color="#1e3a8a", fontweight="bold")
+
+    ax.annotate("4C WB 大 Ring 隐蔽代价:\n单发送核爆占 474–475 条 CHA!\n(1C WB 仅 5.8 条 → 激增 82×!)\n对比 4C NC B=16 仅占 10.5 条 (低 30×)",
+                xy=(2, wb_4c_cha[1]), xytext=(2.45, 360),
+                arrowprops=dict(arrowstyle="->", color="#991b1b", lw=1.2),
+                fontsize=7.7, color="#991b1b", fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="none", alpha=0.90))
+    ax.annotate("1C WB (5.5–7.5) & 1C NC (3.1)\n与 4C NC (10.5–67) 全部压在低位",
+                xy=(3, wb_1c_cha[3]), xytext=(1.65, 145),
                 arrowprops=dict(arrowstyle="->", color="#1d4ed8", lw=1.1),
-                fontsize=7.3, color="#1d4ed8", fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.18", fc="white", ec="none", alpha=0.88))
+                fontsize=7.6, color="#1d4ed8", fontweight="bold",
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.88))
 
-    ax.set_xticks(x4)
-    ax.set_xticklabels([f"B={b}" for b in B4C])
-    ax.set_xlabel("4 卡核大窗口 (W=2048 = 512槽/核) 批次大小 B")
-    ax.set_ylabel("4 卡核纯 PCIe BAR4 吞吐量 (Mpps)")
-    ax.set_ylim(0, 148)
-    ax.set_title("(b) 4 卡核大 Ring (W=2048)：B=1..16 WB 仍慢 1.3–1.9×")
-    ax.legend(loc="upper right", fontsize=7.0, frameon=True)
-    ax.grid(True, axis="y", alpha=0.3)
-
-    # Panel (c): 4C W=2048 Hidden Cost — Host CHA_WCILF_OCC Explosion (475 entries from 1 core!)
-    ax = axes[2]
-    b1 = ax.bar(x4 - w / 2, wb_4c_cha, width=w, color="#b91c1c", alpha=0.88, label="4C Normal-WB Host CHA 占用")
-    b2 = ax.bar(x4 + w / 2, nc_4c_cha, width=w, color="#0284c7", alpha=0.88, label="4C MT_NORMAL_NC Host CHA 占用")
-    for bars in (b1, b2):
-        for bar in bars:
-            h = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width() / 2, h + 9, f"{h:.0f}",
-                    ha="center", va="bottom", fontsize=8.0, fontweight="bold")
-    ax.axhline(526, color="#7c3aed", ls="--", lw=1.6, label="MRV-323 4核 Neighbor L3 5.7× 拐点 (526)")
-
-    ax.annotate("大 Ring 的隐蔽代价!\n仅 1 颗发送核就把 Host CHA 撑爆至 475 条\n(占整颗 Socket ~1024 TOR 近一半!)\n对比 NC B=16 跑 101.5M 仅占 10.5 条 (30×!)",
-                xy=(0.83, wb_4c_cha[1]), xytext=(1.15, 365),
-                arrowprops=dict(arrowstyle="->", color="#991b1b", lw=1.1),
-                fontsize=7.1, color="#991b1b", fontweight="bold",
-                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="none", alpha=0.90))
-
-    ax.set_xticks(x4)
-    ax.set_xticklabels([f"B={b}" for b in B4C])
-    ax.set_xlabel("4 卡核大窗口 (W=2048) 批次大小 B")
+    ax.set_xticks(x1)
+    ax.set_xticklabels([str(b) for b in B1C])
+    ax.set_xlabel("Host TX 尾槽先写批次大小 B (槽/核; W=2048)")
     ax.set_ylabel("Socket-1 Host CHA_WCILF 平均占用 (条)")
-    ax.set_ylim(0, 610)
-    ax.set_title("(c) 大 Ring 隐蔽代价：单发送核 WB 爆占 475 条 CHA!")
-    ax.legend(loc="upper right", fontsize=6.8, frameon=True)
-    ax.grid(True, axis="y", alpha=0.3)
+    ax.set_ylim(-10, 610)
+    ax.set_title("(b) 1C 与 4C Host CHA 占用同图对比：4C WB 飙升 82×")
+    ax.legend(loc="upper right", fontsize=7.1, frameon=True)
+    ax.grid(True, alpha=0.3)
 
-    plt.tight_layout(rect=[0, 0, 1, 0.91])
+    plt.tight_layout(rect=[0, 0, 1, 0.90])
     fig.savefig(OUT_PNG, dpi=180)
     fig.savefig(OUT_SVG)
     print(f"Saved {OUT_PNG} and {OUT_SVG}")
