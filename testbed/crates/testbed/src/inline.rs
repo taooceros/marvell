@@ -56,6 +56,12 @@ pub const REPLY_PULL: u64 = 1;
 /// Word 2 value for an open-loop host -> card stream: the card takes and
 /// checks cells but sends nothing back.
 pub const REPLY_NONE: u64 = 2;
+/// Word 2 value for clean PushIO fast-path host -> card streaming (MRV-350):
+/// power-of-2 ring of [`FAST_RING_CELLS`] slots with 1-bit inline phase in w7
+/// (zero per-packet pattern compute / div / lease checks on the hot path).
+pub const REPLY_FAST_H2C: u64 = 3;
+pub const FAST_RING_CELLS: usize = 32768;
+pub const FAST_RING_MASK: usize = FAST_RING_CELLS - 1;
 /// Offset of the length `n` of an open-loop card -> host stream (0 = none):
 /// unprompted, the card's stream cores write cells `k = 1..=n` as
 /// `Cell::new(k, k, 1)` into the host ring at [`STREAM_RING_OFFSET`], at
@@ -110,6 +116,18 @@ pub const CREDIT_STRIDE_OFFSET: usize = READY_OFFSET + 176;
 /// request cells), used as a separate MMIO doorbell register in MRV-350
 /// inline-notification vs separate-doorbell ablations.
 pub const DOORBELL_OFFSET: usize = READY_OFFSET + 184;
+/// 64 B-aligned control cell 2 base (`0x3fffc0`): used for 64 B MOVDIR64B
+/// `prod_idx` doorbell writes (`[0,0,0,0,0,0,0,seq]`) without clobbering
+/// READY/NONCE or active credit offsets (`CREDIT_RING_OFFSET = 0`).
+pub const DOORBELL_LINE_OFFSET: usize = READY_OFFSET + 128;
+
+/// 1-bit inline phase trailer in `w7` for `REPLY_FAST_H2C` (`FAST_RING_CELLS`
+/// = 32768 = 2^15): MSB flips every ring wrap, lower 63 bits hold `seq`.
+#[inline(always)]
+pub const fn fast_phase_trailer(seq: u64) -> u64 {
+    let phase = ((seq.wrapping_sub(1) >> 15) & 1) << 63;
+    phase | (seq & 0x7fff_ffff_ffff_ffff)
+}
 
 /// "INLINERD": written by the card after it claims the slot, cleared before it releases it.
 pub const READY: u64 = u64::from_le_bytes(*b"INLINERD");

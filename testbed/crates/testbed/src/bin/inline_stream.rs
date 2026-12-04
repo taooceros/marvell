@@ -48,9 +48,10 @@ mod imp {
     use testbed::Latency;
     use testbed::closed_loop::{Integrity, Replies};
     use testbed::inline::{
-        CORES_OFFSET, CREDIT_RING_OFFSET, CREDIT_STRIDE_OFFSET, Cell, DOORBELL_OFFSET, FETCH_CELLS, FETCH_NEXT_OFFSET,
-        FETCH_RING_OFFSET, FETCH_TRIGGER_OFFSET, MAX_CORES, REPLY_CELLS, REPLY_NONE, REPLY_RING_OFFSET, RING_CELLS,
-        RingReplies, SLOT, STREAM_CORES_OFFSET, STREAM_OFFSET, STREAM_RING_OFFSET, TAKEN_OFFSET, next_offset,
+        CORES_OFFSET, CREDIT_RING_OFFSET, CREDIT_STRIDE_OFFSET, Cell, DOORBELL_LINE_OFFSET, DOORBELL_OFFSET,
+        FAST_RING_CELLS, FAST_RING_MASK, FETCH_CELLS, FETCH_NEXT_OFFSET, FETCH_RING_OFFSET, FETCH_TRIGGER_OFFSET,
+        MAX_CORES, REPLY_CELLS, REPLY_FAST_H2C, REPLY_NONE, REPLY_RING_OFFSET, RING_CELLS, RingReplies, SLOT,
+        STREAM_CORES_OFFSET, STREAM_OFFSET, STREAM_RING_OFFSET, TAKEN_OFFSET, fast_phase_trailer, next_offset,
     };
     use testbed::lease::{self, Lease, LeasedSlot};
     use testbed::mmio::{Mapping, has_movdir64b, movdir64b, sfence};
@@ -81,13 +82,23 @@ mod imp {
 
     #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
     enum DoorbellMode {
-        /// Inline notification only (single 64 B MOVDIR64B, no separate doorbell).
+        /// Inline notification (PushIO): single 64 B MOVDIR64B, no separate doorbell.
         None,
-        /// 64 B MOVDIR64B payload + separate 8 B BAR4 MMIO doorbell (no SFENCE).
+        /// Separate doorbell (8 B MMIO, PAT UC-): 64 B MOVDIR64B payload + 8 B write_u64 (no SFENCE).
         Unfenced,
-        /// 64 B MOVDIR64B payload + SFENCE + separate 8 B BAR4 MMIO doorbell.
+        /// Separate doorbell (SFENCE + 8 B MMIO, PAT UC-): 64 B MOVDIR64B payload + SFENCE + 8 B write_u64.
         Fenced,
+        /// Separate doorbell (64 B MOVDIR64B): 64 B MOVDIR64B payload + 64 B MOVDIR64B fixed prod_idx (no SFENCE).
+        MovdirUnfenced,
+        /// Separate doorbell (SFENCE + 64 B MOVDIR64B): 64 B MOVDIR64B payload + SFENCE + 64 B MOVDIR64B fixed prod_idx.
+        MovdirFenced,
+        /// Separate doorbell (64 B MOVDIR64B rotating ring, unfenced).
+        MovdirRing,
+        /// Separate doorbell (SFENCE + 64 B MOVDIR64B rotating ring).
+        MovdirRingFenced,
     }
+    #[repr(C, align(64))]
+    struct Line64([u64; 8]);
 
     #[derive(Parser)]
     struct Args {
@@ -149,6 +160,10 @@ mod imp {
         /// Optional burst size B for `h2c --via movdir`: send B cells back-to-back, wait until drained, repeat.
         #[arg(long)]
         burst: Option<u64>,
+        /// Clean PushIO fast-path (`REPLY_FAST_H2C`, power-of-2 32768-slot ring, 1-bit inline phase,
+        /// zero per-packet lease/pattern/div overhead — matches PushIO ~175 Mpps hot path).
+        #[arg(long)]
+        fast_path: bool,
     }
 
     /// The earliest ring sequence a card ring core is still waiting for.
@@ -232,9 +247,15 @@ mod imp {
                     None
                 };
                 let credit_addr: usize = _credit_mz.as_ref().map_or(0, |mz| mz.as_ptr() as usize);
-                slot.write_u64(REPLY_RING_OFFSET, REPLY_NONE);
+                slot.write_u64(REPLY_RING_OFFSET, if args.fast_path { REPLY_FAST_H2C } else { REPLY_NONE });
+                sfence();
                 let start = rdtsc();
                 let lease = slot.lease();
+                let credit_window = if args.fast_path {
+                    args.credit_window.unwrap_or(FAST_RING_CELLS as u64).min(FAST_RING_CELLS as u64)
+                } else {
+                    credit_window
+                };
                 if let Some(burst) = args.burst {
                     let mut lats = Vec::new();
                     let mut stall_ticks_total = 0u64;
@@ -243,7 +264,7 @@ mod imp {
                     while sent < n {
                         let b = burst.min(n - sent);
                         let t0 = rdtsc();
-                        let st = send_movdir(slot, cores, base + sent, b, 0, 1, args.doorbell_mode, args.doorbell_batch, credit_window, credit_addr)?;
+                        let st = send_movdir(slot, cores, base + sent, b, 0, 1, args.doorbell_mode, args.doorbell_batch, credit_window, credit_addr, args.fast_path)?;
                         wait_ring_taken(slot, cores, base + sent + b, hz)?;
                         let t1 = rdtsc();
                         lats.push(t1 - t0);
@@ -267,7 +288,7 @@ mod imp {
                 }
                 let issued = eal.on_each_lcore(vec![(); senders as usize], |j, ()| {
                     let slot = lease.map_slot(&args.bar)?;
-                    let stall = send_movdir(&slot, cores, base, n, j as u64, senders, args.doorbell_mode, args.doorbell_batch, credit_window, credit_addr)?;
+                    let stall = send_movdir(&slot, cores, base, n, j as u64, senders, args.doorbell_mode, args.doorbell_batch, credit_window, credit_addr, args.fast_path)?;
                     Ok::<_, String>((rdtsc(), stall))
                 });
                 let mut last = start;
@@ -326,7 +347,7 @@ mod imp {
                     if j == 0 {
                         send_fetch(&slot, &ring, n_fetch, hz)?;
                     } else {
-                        send_movdir(&slot, cores, base, n_movdir, j as u64 - 1, senders, args.doorbell_mode, args.doorbell_batch, RING_CELLS as u64, 0)?;
+                        send_movdir(&slot, cores, base, n_movdir, j as u64 - 1, senders, args.doorbell_mode, args.doorbell_batch, RING_CELLS as u64, 0, false)?;
                         if j == 1 {
                             wait_ring_taken(&slot, cores, base + n_movdir, hz)?;
                         }
@@ -384,6 +405,7 @@ mod imp {
         doorbell_batch: u64,
         credit_window: u64,
         credit_addr: usize,
+        fast_path: bool,
     ) -> Result<u64, String> {
         let mut allowed = 0;
         let mut stall_ticks = 0u64;
@@ -399,6 +421,70 @@ mod imp {
                 card_next(slot, cores)
             }
         };
+        if fast_path {
+            let base_ptr = slot.as_ptr();
+            const FAST_DB_OFFSET: usize = FAST_RING_CELLS * 64; // +2 MiB: disjoint from data ring & control area
+            let db_ptr = unsafe { base_ptr.add(FAST_DB_OFFSET) };
+            let mut line = Line64([0, 1, 0, 0x1122_3344_5566_7788, 0x99aa_bbcc_ddee_ff00, 0x0123_4567_89ab_cdef, 0xfedc_ba98_7654_3210, 0]);
+            let mut db_line = Line64([0; 8]);
+            let mut db_rem = doorbell_batch;
+            let mut db_seq = 0usize;
+            while k <= n {
+                let seq = base + k;
+                if seq >= allowed {
+                    let t0 = rdtsc();
+                    while seq >= allowed {
+                        slot.check()?;
+                        allowed = read_next() + credit_window;
+                    }
+                    stall_ticks += rdtsc() - t0;
+                }
+                line.0[0] = seq;
+                line.0[7] = fast_phase_trailer(seq);
+                let dst = unsafe { base_ptr.add((((seq as usize).wrapping_sub(1)) & FAST_RING_MASK) << 6) };
+                unsafe { movdir64b(dst, &line) };
+                if !matches!(doorbell_mode, DoorbellMode::None) {
+                    db_rem -= 1;
+                    if db_rem == 0 || k + lanes > n {
+                        db_rem = doorbell_batch;
+                        match doorbell_mode {
+                            DoorbellMode::None => {}
+                            DoorbellMode::Unfenced => slot.write_u64(FAST_DB_OFFSET, seq),
+                            DoorbellMode::Fenced => {
+                                sfence();
+                                slot.write_u64(FAST_DB_OFFSET, seq);
+                            }
+                            DoorbellMode::MovdirUnfenced => {
+                                db_line.0[7] = seq;
+                                unsafe { movdir64b(db_ptr, &db_line) };
+                            }
+                            DoorbellMode::MovdirFenced => {
+                                sfence();
+                                db_line.0[7] = seq;
+                                unsafe { movdir64b(db_ptr, &db_line) };
+                            }
+                            DoorbellMode::MovdirRing => {
+                                db_line.0[7] = seq;
+                                let rptr = unsafe { db_ptr.add((db_seq & 1023) << 6) };
+                                db_seq += 1;
+                                unsafe { movdir64b(rptr, &db_line) };
+                            }
+                            DoorbellMode::MovdirRingFenced => {
+                                sfence();
+                                db_line.0[7] = seq;
+                                let rptr = unsafe { db_ptr.add((db_seq & 1023) << 6) };
+                                db_seq += 1;
+                                unsafe { movdir64b(rptr, &db_line) };
+                            }
+                        }
+                    }
+                }
+                k += lanes;
+            }
+            return Ok(stall_ticks);
+        }
+        let mut db_rem = doorbell_batch;
+        let mut db_line = Line64([0; 8]);
         while k <= n {
             let seq = base + k;
             // Cell `seq` overwrites `seq - credit_window`, which must be taken.
@@ -415,18 +501,33 @@ mod imp {
             // SAFETY: a 64 B-aligned cell inside the mapped slot; MOVDIR64B
             // support was checked.
             unsafe { movdir64b(slot.as_ptr().add(Cell::offset(seq)), &cell) };
-            let ring_db = k.is_multiple_of(doorbell_batch) || k + lanes > n;
-            match doorbell_mode {
-                DoorbellMode::None => {}
-                DoorbellMode::Unfenced => {
-                    if ring_db {
-                        slot.write_u64(DOORBELL_OFFSET, seq);
-                    }
-                }
-                DoorbellMode::Fenced => {
-                    if ring_db {
-                        sfence();
-                        slot.write_u64(DOORBELL_OFFSET, seq);
+            if !matches!(doorbell_mode, DoorbellMode::None) {
+                db_rem -= 1;
+                if db_rem == 0 || k + lanes > n {
+                    db_rem = doorbell_batch;
+                    match doorbell_mode {
+                        DoorbellMode::None => {}
+                        DoorbellMode::Unfenced => slot.write_u64(DOORBELL_OFFSET, seq),
+                        DoorbellMode::Fenced => {
+                            sfence();
+                            slot.write_u64(DOORBELL_OFFSET, seq);
+                        }
+                        DoorbellMode::MovdirUnfenced => {
+                            db_line.0[7] = seq;
+                            unsafe { movdir64b(slot.as_ptr().add(DOORBELL_LINE_OFFSET), &db_line) };
+                        }
+                        DoorbellMode::MovdirFenced => {
+                            sfence();
+                            db_line.0[7] = seq;
+                            unsafe { movdir64b(slot.as_ptr().add(DOORBELL_LINE_OFFSET), &db_line) };
+                        }
+                        DoorbellMode::MovdirRing | DoorbellMode::MovdirRingFenced => {
+                            if matches!(doorbell_mode, DoorbellMode::MovdirRingFenced) {
+                                sfence();
+                            }
+                            db_line.0[7] = seq;
+                            unsafe { movdir64b(slot.as_ptr().add(DOORBELL_LINE_OFFSET), &db_line) };
+                        }
                     }
                 }
             }
@@ -784,7 +885,7 @@ mod imp {
             }
             match &requests {
                 None => {
-                    send_movdir(&slot, ring_cores, base, n, 0, 1, args.doorbell_mode, args.doorbell_batch, RING_CELLS as u64, 0)?;
+                    send_movdir(&slot, ring_cores, base, n, 0, 1, args.doorbell_mode, args.doorbell_batch, RING_CELLS as u64, 0, false)?;
                     wait_ring_taken(&slot, ring_cores, base + n, hz)?;
                 }
                 Some(ring) if args.via == Via::Hybrid => {

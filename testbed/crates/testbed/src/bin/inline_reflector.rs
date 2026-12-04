@@ -50,11 +50,12 @@ mod imp {
 
     use clap::{Parser, ValueEnum};
     use dpdk::{Burst, Eal, HostDir, HostDma, Mempool, Memzone, PcieFunction, Port, TxQueue, rdtsc};
+    use testbed::bar4_nc::Bar4NcMapping;
     use testbed::inline::{
-        CORES_OFFSET, CREDIT_RING_OFFSET, CREDIT_STRIDE_OFFSET, Cell, DONE_OFFSET, FETCH_CELLS, FETCH_NEXT_OFFSET,
-        FETCH_RING_OFFSET, FETCH_TRIGGER_OFFSET, MAX_CORES, NONCE_OFFSET, READY, READY_OFFSET, REPLY_CELLS,
-        REPLY_NONE, REPLY_PULL, REPLY_RING_OFFSET, SLOT, SLOT_BYTES, STREAM_CORES_OFFSET, STREAM_OFFSET,
-        STREAM_RING_OFFSET, Slot, TAKEN_OFFSET, next_offset,
+        CORES_OFFSET, CREDIT_RING_OFFSET, CREDIT_STRIDE_OFFSET, Cell, DONE_OFFSET, FAST_RING_MASK, FETCH_CELLS,
+        FETCH_NEXT_OFFSET, FETCH_RING_OFFSET, FETCH_TRIGGER_OFFSET, MAX_CORES, NONCE_OFFSET, READY, READY_OFFSET,
+        REPLY_CELLS, REPLY_FAST_H2C, REPLY_NONE, REPLY_PULL, REPLY_RING_OFFSET, SLOT, SLOT_BYTES, STREAM_CORES_OFFSET,
+        STREAM_OFFSET, STREAM_RING_OFFSET, Slot, TAKEN_OFFSET, fast_phase_trailer, next_offset,
     };
     use testbed::lease;
     use testbed::mmio::{
@@ -161,6 +162,10 @@ mod imp {
         /// arguments.
         #[arg(long)]
         restore: bool,
+        /// Map BAR4 slot 15 as MT_NORMAL_NC via `/dev/bar4_mair` (eliminates ARM64
+        /// Normal-WB TAD snoop wall; MRV-274/MRV-350).
+        #[arg(long)]
+        bar4_nc: bool,
     }
 
     /// Card-side timestamps for DMA replies (`--timing`), in counter ticks.
@@ -389,6 +394,7 @@ mod imp {
     /// What every core reads.
     struct Shared<'a, 'e> {
         ring: &'a Memzone<'e>,
+        ring_ptr: *mut u8,
         pool: &'a Mempool<'e>,
         quit: &'a AtomicBool,
         args: &'a Args,
@@ -399,11 +405,14 @@ mod imp {
         stream_cores: usize,
     }
 
+    unsafe impl Sync for Shared<'_, '_> {}
+    unsafe impl Send for Shared<'_, '_> {}
+
     impl Shared<'_, '_> {
         /// A word of the slot's control area.
         fn control(&self, offset: usize) -> &AtomicU64 {
-            // SAFETY: an aligned word inside the ring memzone, which outlives self.
-            unsafe { AtomicU64::from_ptr(self.ring.as_ptr().add(offset).cast()) }
+            // SAFETY: an aligned word inside the ring memzone (WB or NC), which outlives self.
+            unsafe { AtomicU64::from_ptr(self.ring_ptr.add(offset).cast()) }
         }
     }
 
@@ -453,7 +462,7 @@ mod imp {
         mut txq: TxQueue<'_, 'e>,
         mut writer: Option<RingWriter<'e>>,
     ) -> Result<CoreStats, Box<dyn Error>> {
-        let base = sh.ring.as_ptr();
+        let base = sh.ring_ptr;
         let requests_iova = sh.ring.iova(); // the request cells, as the DPI engine sees them
         let stride = sh.ring_cores as u64;
         let mut next = ring_index as u64 + 1;
@@ -479,49 +488,68 @@ mod imp {
             // ring address before its first cell, so this sees it.
             let mut reply_ring = None;
             let mut seen_at = None;
-            for _ in 0..BATCH {
-                // SAFETY: a 64 B-aligned cell inside the memzone.
-                let cell = match unsafe { Cell::poll(base.add(Cell::offset(next)).cast(), next) } {
-                    Slot::Empty => break,
-                    Slot::Partial => {
-                        st.partial += 1; // head arrived before the tail: retry later
+            let fast_mode = sh.control(REPLY_RING_OFFSET).load(Ordering::Relaxed) == REPLY_FAST_H2C;
+            if fast_mode {
+                for _ in 0..64 {
+                    let cell_ptr = unsafe { base.add(((next as usize).wrapping_sub(1) & FAST_RING_MASK) << 6) };
+                    let w7 = unsafe { std::ptr::read_volatile(cell_ptr.add(56).cast::<u64>()) };
+                    let exp_w7 = fast_phase_trailer(next);
+                    if w7 != exp_w7 {
                         break;
                     }
-                    Slot::Complete(cell) => cell,
-                };
-                if sh.args.timing {
-                    seen_at.get_or_insert_with(rdtsc);
+                    let w0 = unsafe { std::ptr::read_volatile(cell_ptr.cast::<u64>()) };
+                    if w0 != next {
+                        st.partial += 1;
+                        break;
+                    }
+                    st.sunk += 1;
+                    next += stride;
                 }
-                // A payload that differs from the sender's pattern is echoed with
-                // tsc 0, which the host counts as a bad reply.
-                let intact = cell.payload_matches(next);
-                st.corrupt += u64::from(!intact);
-                let tsc = if intact { cell.tsc } else { 0 };
-                let ring_iova = *reply_ring.get_or_insert_with(|| sh.control(REPLY_RING_OFFSET).load(Ordering::Relaxed));
-                match (&mut writer, ring_iova) {
-                    (_, REPLY_NONE) => st.sunk += 1,
-                    (_, REPLY_PULL) => {
-                        // tsc first, then the tag the host polls for.
-                        sh.control(DONE_OFFSET + 8).store(tsc, Ordering::Relaxed);
-                        sh.control(DONE_OFFSET).store(cell.tag, Ordering::Release);
-                        st.pulled += 1;
+            } else {
+                for _ in 0..BATCH {
+                    // SAFETY: a 64 B-aligned cell inside the memzone.
+                    let cell = match unsafe { Cell::poll(base.add(Cell::offset(next)).cast(), next) } {
+                        Slot::Empty => break,
+                        Slot::Partial => {
+                            st.partial += 1; // head arrived before the tail: retry later
+                            break;
+                        }
+                        Slot::Complete(cell) => cell,
+                    };
+                    if sh.args.timing {
+                        seen_at.get_or_insert_with(rdtsc);
                     }
-                    (Some(RingWriter::Dma(dma)), ring) if ring != 0 => {
-                        let request = intact.then(|| requests_iova + Cell::offset(next) as u64);
-                        dma.send(&Cell { tsc, ..cell }, request, ring)?
-                    }
-                    (Some(RingWriter::Store(store)), ring) if ring != 0 => store.send(&Cell { tsc, ..cell }, ring)?,
-                    (None, ring) if ring != 0 => st.unroutable += 1, // host wants a ring, we have no writer
-                    _ => {
-                        let mut reply = sh.pool.alloc().ok_or("mbuf pool exhausted")?;
-                        let frame = reply.append(REPLY_FRAME).ok_or("frame larger than mbuf")?;
-                        write_request(frame, sh.args.peer, sh.me, cell.tag, tsc);
-                        if burst.push(reply).is_err() {
-                            unreachable!("BATCH fits a burst");
+                    // A payload that differs from the sender's pattern is echoed with
+                    // tsc 0, which the host counts as a bad reply.
+                    let intact = cell.payload_matches(next);
+                    st.corrupt += u64::from(!intact);
+                    let tsc = if intact { cell.tsc } else { 0 };
+                    let ring_iova = *reply_ring.get_or_insert_with(|| sh.control(REPLY_RING_OFFSET).load(Ordering::Relaxed));
+                    match (&mut writer, ring_iova) {
+                        (_, REPLY_NONE) => st.sunk += 1,
+                        (_, REPLY_PULL) => {
+                            // tsc first, then the tag the host polls for.
+                            sh.control(DONE_OFFSET + 8).store(tsc, Ordering::Relaxed);
+                            sh.control(DONE_OFFSET).store(cell.tag, Ordering::Release);
+                            st.pulled += 1;
+                        }
+                        (Some(RingWriter::Dma(dma)), ring) if ring != 0 => {
+                            let request = intact.then(|| requests_iova + Cell::offset(next) as u64);
+                            dma.send(&Cell { tsc, ..cell }, request, ring)?
+                        }
+                        (Some(RingWriter::Store(store)), ring) if ring != 0 => store.send(&Cell { tsc, ..cell }, ring)?,
+                        (None, ring) if ring != 0 => st.unroutable += 1, // host wants a ring, we have no writer
+                        _ => {
+                            let mut reply = sh.pool.alloc().ok_or("mbuf pool exhausted")?;
+                            let frame = reply.append(REPLY_FRAME).ok_or("frame larger than mbuf")?;
+                            write_request(frame, sh.args.peer, sh.me, cell.tag, tsc);
+                            if burst.push(reply).is_err() {
+                                unreachable!("BATCH fits a burst");
+                            }
                         }
                     }
+                    next += stride;
                 }
-                next += stride;
             }
             let credit_ring = sh.control(CREDIT_RING_OFFSET).load(Ordering::Relaxed);
             if credit_ring != last_credit_ring {
@@ -1050,8 +1078,15 @@ mod imp {
         // SAFETY: the memzone is ours and SLOT_BYTES long.
         unsafe { ring.as_ptr().write_bytes(0, SLOT_BYTES) };
         let pa = ring.phys_addr().ok_or("rte_mem_virt2phy failed (run as root)")?;
-        let shared = Shared { ring: &ring, pool: &pool, quit: &quit, args: &args, me, ring_cores, stream_cores };
-
+        let _bar4_nc = if args.bar4_nc {
+            let nc = Bar4NcMapping::open_and_map("/dev/bar4_mair", ring.as_ptr(), pa)?;
+            println!("inline_reflector: mapped BAR4 slot 15 via /dev/bar4_mair MT_NORMAL_NC (par_el1={:#x})", nc.par_el1);
+            Some(nc)
+        } else {
+            None
+        };
+        let ring_ptr = _bar4_nc.as_ref().map_or(ring.as_ptr(), |nc| nc.as_ptr());
+        let shared = Shared { ring: &ring, ring_ptr, pool: &pool, quit: &quit, args: &args, me, ring_cores, stream_cores };
         // Declared after `ring`, so it is dropped (slot restored) before the memory is freed.
         let window = Bar4Window::claim(SLOT, pa)?;
         shared.control(CORES_OFFSET).store(ring_cores as u64, Ordering::Relaxed);

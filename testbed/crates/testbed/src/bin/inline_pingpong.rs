@@ -31,8 +31,8 @@ mod imp {
     use testbed::Latency;
     use testbed::closed_loop::{ClosedLoop, FrameReplies, Integrity, Outcome, Replies, Reply};
     use testbed::inline::{
-        CORES_OFFSET, Cell, DONE_OFFSET, DOORBELL_OFFSET, MAX_CORES, READY, READY_OFFSET, REPLY_CELLS, REPLY_PULL,
-        REPLY_RING_OFFSET, RING_CELLS, RingReplies, SLOT, next_offset,
+        CORES_OFFSET, Cell, DONE_OFFSET, DOORBELL_LINE_OFFSET, DOORBELL_OFFSET, MAX_CORES, READY, READY_OFFSET,
+        REPLY_CELLS, REPLY_PULL, REPLY_RING_OFFSET, RING_CELLS, RingReplies, SLOT, next_offset,
     };
     use testbed::lease::{self, Lease, LeasedSlot};
     use testbed::mmio::{has_movdir64b, movdir64b, sfence};
@@ -52,13 +52,20 @@ mod imp {
 
     #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
     enum DoorbellMode {
-        /// Inline notification only (single 64 B MOVDIR64B, no separate doorbell).
+        /// Inline notification (PushIO): single 64 B MOVDIR64B, no separate doorbell.
         None,
-        /// 64 B MOVDIR64B payload + separate 8 B BAR4 MMIO doorbell (no SFENCE).
+        /// Separate doorbell (8 B MMIO, PAT UC-): 64 B MOVDIR64B payload + 8 B write_u64 (no SFENCE).
         Unfenced,
-        /// 64 B MOVDIR64B payload + SFENCE + separate 8 B BAR4 MMIO doorbell.
+        /// Separate doorbell (SFENCE + 8 B MMIO, PAT UC-): 64 B MOVDIR64B payload + SFENCE + 8 B write_u64.
         Fenced,
+        /// Separate doorbell (64 B MOVDIR64B): 64 B MOVDIR64B payload + 64 B MOVDIR64B prod_idx (no SFENCE).
+        MovdirUnfenced,
+        /// Separate doorbell (SFENCE + 64 B MOVDIR64B): 64 B MOVDIR64B payload + SFENCE + 64 B MOVDIR64B prod_idx.
+        MovdirFenced,
     }
+
+    #[repr(C, align(64))]
+    struct DbLine([u64; 8]);
 
     #[derive(Parser)]
     struct Args {
@@ -188,9 +195,11 @@ mod imp {
         };
         let mode = match args.doorbell_mode {
             DoorbellMode::None if args.fence => "movdir64b+sfence".to_owned(),
-            DoorbellMode::None => "movdir64b".to_owned(),
-            DoorbellMode::Unfenced => format!("movdir64b+db(B={})", args.doorbell_batch),
-            DoorbellMode::Fenced => format!("movdir64b+sfence+db(B={})", args.doorbell_batch),
+            DoorbellMode::None => "inline".to_owned(),
+            DoorbellMode::Unfenced => format!("db8b-uc(B={})", args.doorbell_batch),
+            DoorbellMode::Fenced => format!("sfence+db8b-uc(B={})", args.doorbell_batch),
+            DoorbellMode::MovdirUnfenced => format!("db64b-movdir(B={})", args.doorbell_batch),
+            DoorbellMode::MovdirFenced => format!("sfence+db64b-movdir(B={})", args.doorbell_batch),
         };
         let reply = match args.reply {
             ReplyPath::Sdp => "sdp".to_owned(),
@@ -293,6 +302,19 @@ mod imp {
                     if ring_db {
                         sfence();
                         slot.write_u64(DOORBELL_OFFSET, base + seq);
+                    }
+                }
+                DoorbellMode::MovdirUnfenced => {
+                    if ring_db {
+                        let db = DbLine([0, 0, 0, 0, 0, 0, 0, base + seq]);
+                        unsafe { movdir64b(slot.as_ptr().add(DOORBELL_LINE_OFFSET), &db) };
+                    }
+                }
+                DoorbellMode::MovdirFenced => {
+                    if ring_db {
+                        sfence();
+                        let db = DbLine([0, 0, 0, 0, 0, 0, 0, base + seq]);
+                        unsafe { movdir64b(slot.as_ptr().add(DOORBELL_LINE_OFFSET), &db) };
                     }
                 }
             }
