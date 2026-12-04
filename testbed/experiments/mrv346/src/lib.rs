@@ -117,3 +117,14 @@ pub fn credit_tag(
     h = splitmix64(h ^ rpc_tsc);
     splitmix64(h ^ rl3_kpps.wrapping_mul(0xbf58_476d_1ce4_e5b9))
 }
+
+// --- Real 100GbE E2E (mercury CX-5 <-> CN106 NIX0 <-> saturn host) wire constants ---
+pub const E2E_CORES: usize = 4;
+pub const E2E_CTRL_PORT: u16 = 7537;
+pub const E2E_RAW_PKT_BYTES: usize = 60; // + 4 B HW FCS = 64 B L2 (+ 20 B IFG = 84 B wire)
+pub const E2E_BASE_UDP_PORT: u16 = 4000; // 4000=T0 RPC, 4001=T1(w=3), 4002=T2(w=1), 4003=T3(w=1+RL)
+pub const E2E_MAGIC_REQ: u16 = 0x3460;
+pub const E2E_MAGIC_REP: u16 = 0x3461;
+pub const MERCURY_MAC: [u8; 6] = [0x0c, 0x42, 0xa1, 0x53, 0x96, 0x4b];
+pub const T0_MATCH_MAC: [u8; 6] = [0x02, 0x34, 0x60, 0x00, 0x00, 0x00];
+pub const CN106_ETH0_MAC: [u8; 6] = [0x40, 0x60, 0x5a, 0x02, 0xed, 0x68];
