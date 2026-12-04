@@ -28,6 +28,9 @@ mod imp {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpStream;
     use std::ptr;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::thread;
     use std::time::{Duration, Instant};
 
     use clap::{Parser, ValueEnum};
@@ -45,6 +48,7 @@ mod imp {
 
     const SOCKET1_UNCORE_CPU: i32 = 32;
     const HOST_CPU: usize = 40;
+    const NEIGHBOR_CPU: usize = 48;
     const MAX_LAT_SAMPLES: usize = 2_000_000;
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -112,6 +116,12 @@ mod imp {
         /// Optional time-series bucket interval in ms (`0` = disabled).
         #[arg(long, default_value_t = 0)]
         trace_ms: u64,
+        /// Run co-located Socket-1 `cpu48` 16 MiB hugepage L3 pointer-chase neighbor during SNAP0..SNAP1.
+        #[arg(long, default_value_t = false)]
+        neighbor_l3: bool,
+        /// Measure solo idle `cpu48` 16 MiB L3 pointer-chase latency for N ms without touching CN106 (`0` = off).
+        #[arg(long, default_value_t = 0)]
+        solo_neighbor_ms: u64,
     }
 
     fn pin_cpu(cpu: usize) {
@@ -321,6 +331,65 @@ mod imp {
         sorted[idx.min(sorted.len() - 1)] as f64 * 1e9 / tsc_hz
     }
 
+    /// Co-located Socket-1 `cpu48` 16 MiB hugepage L3 pointer-chase neighbor (32-hop burst per sample).
+    /// Buffer lives in a Socket-1 2 MiB-hugepage DPDK memzone (zero TLB misses, zero page faults).
+    fn spawn_l3_neighbor(
+        buf_addr: usize,
+        ready: Arc<AtomicBool>,
+        measuring: Arc<AtomicBool>,
+        stop: Arc<AtomicBool>,
+        tsc_hz: f64,
+    ) -> thread::JoinHandle<(f64, f64, f64)> {
+        thread::spawn(move || {
+            pin_cpu(NEIGHBOR_CPU);
+            const LINES: usize = (16 << 20) / 64; // 262,144 cache lines = 16 MiB
+            let next = unsafe { std::slice::from_raw_parts_mut(buf_addr as *mut usize, LINES * 8) };
+            let mut perm: Vec<usize> = (0..LINES).collect();
+            let mut rng = 0x9e37_79b9_7f4a_7c15u64;
+            for i in (1..LINES).rev() {
+                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                let j = (rng as usize) % (i + 1);
+                perm.swap(i, j);
+            }
+            for i in 0..LINES {
+                next[perm[i] * 8] = perm[(i + 1) % LINES] * 8;
+            }
+            // Warm up cpu48 turbo clock (~150 ms) and L3 residency
+            let mut idx = 0usize;
+            let t_w = Instant::now();
+            while t_w.elapsed() < Duration::from_millis(150) {
+                for _ in 0..4096 {
+                    idx = unsafe { *next.get_unchecked(idx) };
+                }
+            }
+            std::hint::black_box(idx);
+            let mut samples_ns: Vec<f64> = Vec::with_capacity(65536);
+            samples_ns.resize(65536, 0.0);
+            samples_ns.clear();
+            ready.store(true, Ordering::Release);
+            while !stop.load(Ordering::Relaxed) {
+                let t0 = rdtsc();
+                for _ in 0..32 {
+                    idx = unsafe { *next.get_unchecked(idx) };
+                }
+                let t1 = rdtsc_after_loads();
+                std::hint::black_box(idx);
+                if measuring.load(Ordering::Relaxed) && samples_ns.len() < 65536 {
+                    let per_hop_ns = ((t1.saturating_sub(t0) as f64) * 1e9 / tsc_hz) / 32.0;
+                    samples_ns.push(per_hop_ns);
+                }
+            }
+            if samples_ns.is_empty() {
+                return (0.0, 0.0, 0.0);
+            }
+            samples_ns.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let p50 = samples_ns[samples_ns.len() / 2];
+            let mean = samples_ns.iter().sum::<f64>() / samples_ns.len() as f64;
+            let p99 = samples_ns[(samples_ns.len() * 99) / 100];
+            (p50, mean, p99)
+        })
+    }
+
     pub fn main() -> Result<(), Box<dyn Error>> {
         let args = Args::parse();
         assert!(has_movdir64b(), "MOVDIR64B required on host CPU");
@@ -344,6 +413,51 @@ mod imp {
         let mz_va = mz.as_ptr() as *mut u8;
         let mz_iova = mz.iova();
         unsafe { ptr::write_bytes(mz_va, 0, HOST_MZ_BYTES) };
+        if args.solo_neighbor_ms > 0 {
+            let nbr_mz = Memzone::reserve_contiguous(&eal, "mrv272_l3_nbr", 16 << 20, 1, 1 << 21)?;
+            let ready = Arc::new(AtomicBool::new(false));
+            let measuring = Arc::new(AtomicBool::new(false));
+            let stop = Arc::new(AtomicBool::new(false));
+            let h = spawn_l3_neighbor(
+                nbr_mz.as_ptr() as usize,
+                ready.clone(),
+                measuring.clone(),
+                stop.clone(),
+                eal.tsc_hz() as f64,
+            );
+            while !ready.load(Ordering::Acquire) {
+                thread::sleep(Duration::from_millis(1));
+            }
+            measuring.store(true, Ordering::Release);
+            thread::sleep(Duration::from_millis(args.solo_neighbor_ms));
+            measuring.store(false, Ordering::Release);
+            stop.store(true, Ordering::Release);
+            let (p50, mean, p99) = h.join().map_err(|_| "neighbor thread panicked")?;
+            println!(
+                "MRV272_SOLO_NEIGHBOR {{\"exp\":\"{}\",\"rep\":{},\"neighbor_cpu\":{},\"neighbor_l3_p50_ns\":{p50:.2},\"neighbor_l3_mean_ns\":{mean:.2},\"neighbor_l3_p99_ns\":{p99:.2}}}",
+                args.exp, args.rep, NEIGHBOR_CPU
+            );
+            return Ok(());
+        }
+        let nbr_ready = Arc::new(AtomicBool::new(false));
+        let nbr_measuring = Arc::new(AtomicBool::new(false));
+        let nbr_stop = Arc::new(AtomicBool::new(false));
+        let (_nbr_mz, nbr_handle) = if args.neighbor_l3 {
+            let nbr_mz = Memzone::reserve_contiguous(&eal, "mrv272_l3_nbr", 16 << 20, 1, 1 << 21)?;
+            let h = spawn_l3_neighbor(
+                nbr_mz.as_ptr() as usize,
+                nbr_ready.clone(),
+                nbr_measuring.clone(),
+                nbr_stop.clone(),
+                eal.tsc_hz() as f64,
+            );
+            while !nbr_ready.load(Ordering::Acquire) {
+                thread::sleep(Duration::from_millis(1));
+            }
+            (Some(nbr_mz), Some(h))
+        } else {
+            (None, None)
+        };
 
         let dst_mac = match &args.dst_mac {
             Some(s) => parse_mac(s).map_err(|e| -> Box<dyn Error> { e.into() })?,
@@ -455,6 +569,7 @@ mod imp {
                     sent_m0 = sent_total;
                     lats.clear();
                     measured = true;
+                    nbr_measuring.store(true, Ordering::Release);
                     trace_last_t = t_m0;
                     trace_last_done = done_total;
                 }
@@ -568,6 +683,7 @@ mod imp {
                 }
             }
         }
+        nbr_measuring.store(false, Ordering::Release);
 
         // Snapshot measurement window END (for fixed-count mode, drain first so card finishes all `count` pkts!)
         if args.count > 0 {
@@ -664,6 +780,16 @@ mod imp {
         let p99 = pct_ns(&lats, 0.99, tsc_hz);
         let p999 = pct_ns(&lats, 0.999, tsc_hz);
 
+        nbr_measuring.store(false, Ordering::Release);
+        nbr_stop.store(true, Ordering::Release);
+        let nbr_json = if let Some(h) = nbr_handle {
+            let (np50, nmean, np99) = h.join().map_err(|_| "neighbor thread panicked")?;
+            format!(
+                ",\"neighbor_l3_p50_ns\":{np50:.2},\"neighbor_l3_mean_ns\":{nmean:.2},\"neighbor_l3_p99_ns\":{np99:.2}"
+            )
+        } else {
+            String::new()
+        };
         let trace_json = if args.trace_ms > 0 {
             let inner = trace_pts
                 .iter()
@@ -675,7 +801,7 @@ mod imp {
             String::new()
         };
         println!(
-            "MRV272_RESULT {{\"exp\":\"{}\",\"rep\":{},\"topo\":\"{}\",\"work_mode\":\"{}\",\"card_cores\":{},\"msg_bytes\":64,\"window\":{},\"flows\":{},\"pace_mpps\":{:.2},\"dt_s\":{dt_s:.6},\"sent_win\":{sent_win},\"done_win\":{done_win},\"mpps\":{mpps:.3},\"gbps\":{gbps:.3},\"p50_ns\":{p50:.1},\"p99_ns\":{p99:.1},\"p999_ns\":{p999:.1},\"lat_samples\":{},\"lost\":{lost},\"bad\":{bad},\"torn\":{torn},\"ooo\":{ooo},\"minor_pf\":{minor_pf},\"major_pf\":{major_pf},\"host_min_pct\":{host_min_pct:.3},\"host_pmu\":{hpmu_json},\"card\":{card_snap}{trace_json}}}",
+            "MRV272_RESULT {{\"exp\":\"{}\",\"rep\":{},\"topo\":\"{}\",\"work_mode\":\"{}\",\"card_cores\":{},\"msg_bytes\":64,\"window\":{},\"flows\":{},\"pace_mpps\":{:.2},\"dt_s\":{dt_s:.6},\"sent_win\":{sent_win},\"done_win\":{done_win},\"mpps\":{mpps:.3},\"gbps\":{gbps:.3},\"p50_ns\":{p50:.1},\"p99_ns\":{p99:.1},\"p999_ns\":{p999:.1},\"lat_samples\":{},\"lost\":{lost},\"bad\":{bad},\"torn\":{torn},\"ooo\":{ooo},\"minor_pf\":{minor_pf},\"major_pf\":{major_pf},\"host_min_pct\":{host_min_pct:.3},\"host_pmu\":{hpmu_json},\"card\":{card_snap}{trace_json}{nbr_json}}}",
             args.exp,
             args.rep,
             args.topo.as_str(),
