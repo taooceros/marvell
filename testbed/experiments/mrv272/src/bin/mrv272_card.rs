@@ -1161,8 +1161,10 @@ mod imp {
                         emit.flush_batch();
                         empty_sync_cnt = 0;
                     } else {
-                        emit.flush_credit();
                         empty_sync_cnt = empty_sync_cnt.wrapping_add(1);
+                        if empty_sync_cnt == 4096 {
+                            emit.flush_credit();
+                        }
                         if (empty_sync_cnt & 63) == 0 {
                             emit.publish_stats();
                         }
@@ -1221,8 +1223,10 @@ mod imp {
                         emit.flush_batch();
                         empty_sync_cnt = 0;
                     } else {
-                        emit.flush_credit();
                         empty_sync_cnt = empty_sync_cnt.wrapping_add(1);
+                        if empty_sync_cnt == 4096 {
+                            emit.flush_credit();
+                        }
                         if (empty_sync_cnt & 63) == 0 {
                             emit.publish_stats();
                         }
@@ -1251,8 +1255,10 @@ mod imp {
                             SlotStatus::Empty => {
                                 emit.local_empty += 1;
                                 consec_hits = 0;
-                                emit.flush_credit();
                                 empty_sync_cnt = empty_sync_cnt.wrapping_add(1);
+                                if empty_sync_cnt == 4096 {
+                                    emit.flush_credit();
+                                }
                                 if (empty_sync_cnt & 63) == 0 {
                                     emit.publish_stats();
                                 }
@@ -1316,8 +1322,10 @@ mod imp {
                             emit.flush_batch();
                             empty_sync_cnt = 0;
                         } else {
-                            emit.flush_credit();
                             empty_sync_cnt = empty_sync_cnt.wrapping_add(1);
+                            if empty_sync_cnt == 4096 {
+                                emit.flush_credit();
+                            }
                             if (empty_sync_cnt & 63) == 0 {
                                 emit.publish_stats();
                             }
