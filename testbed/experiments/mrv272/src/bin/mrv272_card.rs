@@ -103,6 +103,8 @@ mod imp {
         /// transitions on `consec_hits >= 2` to `u4_ldpq` pipelined dynamic batch `1..K`,
         /// drops immediately back to `u1` on first empty slot (frontier reached).
         AdaptU4,
+        /// Static 8-slot software load-pipelining (`8x ldr` for `--read-8b`, `MLP = 8`).
+        U8,
     }
 
     impl PollMode {
@@ -113,6 +115,7 @@ mod imp {
                 Self::U1PrfmKeep => "u1-prfm-keep",
                 Self::U4 => "u4",
                 Self::AdaptU4 => "adapt-u4",
+                Self::U8 => "u8",
             }
         }
     }
@@ -181,6 +184,9 @@ mod imp {
         /// Issue `dc civac` after reading each Normal-WB BAR4 slot (default `false`).
         #[arg(long, default_value_t = false, action = clap::ArgAction::Set)]
         wb_civac: bool,
+        /// Read ONLY the trailing 8 B word (`w7`, offset +56) per slot instead of full 64 B (`--tx-mode none`).
+        #[arg(long, default_value_t = false)]
+        read_8b: bool,
         /// Destination MAC for `ffi-baseline` (`reg`/`inplace` preserve the host-encoded wire header).
         #[arg(long)]
         dst_mac: Option<String>,
@@ -651,6 +657,7 @@ mod imp {
         work_mode: WorkMode,
         dyn_max: usize,
         wb_civac: bool,
+        read_8b: bool,
         credit_step: u64,
         bar4_poll_ptr: *mut u8,
         hdr48_apad6: [u64; 6],
@@ -1122,17 +1129,212 @@ mod imp {
         st
     }
 
+    #[inline(always)]
+    unsafe fn load_8b_w7(at: *const u8) -> u64 {
+        let v: u64;
+        unsafe {
+            asm!(
+                "ldr {v}, [{p}, #56]",
+                p = in(reg) at,
+                v = out(reg) v,
+                options(nostack, preserves_flags),
+            );
+        }
+        v
+    }
+
+    #[inline(always)]
+    unsafe fn load_4x8b_w7(p0: *const u8, p1: *const u8, p2: *const u8, p3: *const u8) -> [u64; 4] {
+        let (v0, v1, v2, v3): (u64, u64, u64, u64);
+        unsafe {
+            asm!(
+                "ldr {v0}, [{p0}, #56]",
+                "ldr {v1}, [{p1}, #56]",
+                "ldr {v2}, [{p2}, #56]",
+                "ldr {v3}, [{p3}, #56]",
+                p0 = in(reg) p0,
+                p1 = in(reg) p1,
+                p2 = in(reg) p2,
+                p3 = in(reg) p3,
+                v0 = out(reg) v0,
+                v1 = out(reg) v1,
+                v2 = out(reg) v2,
+                v3 = out(reg) v3,
+                options(nostack, preserves_flags),
+            );
+        }
+        [v0, v1, v2, v3]
+    }
+
+    #[inline(always)]
+    unsafe fn load_8x8b_w7(
+        p0: *const u8,
+        p1: *const u8,
+        p2: *const u8,
+        p3: *const u8,
+        p4: *const u8,
+        p5: *const u8,
+        p6: *const u8,
+        p7: *const u8,
+    ) -> [u64; 8] {
+        let (v0, v1, v2, v3, v4, v5, v6, v7): (u64, u64, u64, u64, u64, u64, u64, u64);
+        unsafe {
+            asm!(
+                "ldr {v0}, [{p0}, #56]",
+                "ldr {v1}, [{p1}, #56]",
+                "ldr {v2}, [{p2}, #56]",
+                "ldr {v3}, [{p3}, #56]",
+                "ldr {v4}, [{p4}, #56]",
+                "ldr {v5}, [{p5}, #56]",
+                "ldr {v6}, [{p6}, #56]",
+                "ldr {v7}, [{p7}, #56]",
+                p0 = in(reg) p0,
+                p1 = in(reg) p1,
+                p2 = in(reg) p2,
+                p3 = in(reg) p3,
+                p4 = in(reg) p4,
+                p5 = in(reg) p5,
+                p6 = in(reg) p6,
+                p7 = in(reg) p7,
+                v0 = out(reg) v0,
+                v1 = out(reg) v1,
+                v2 = out(reg) v2,
+                v3 = out(reg) v3,
+                v4 = out(reg) v4,
+                v5 = out(reg) v5,
+                v6 = out(reg) v6,
+                v7 = out(reg) v7,
+                options(nostack, preserves_flags),
+            );
+        }
+        [v0, v1, v2, v3, v4, v5, v6, v7]
+    }
+
+    #[inline(always)]
+    fn verify_8b_w7(sh: &SharedState, wid: usize, emit: &mut CoreEmitter<'_>, w7: u64, exp_seq: u64) -> bool {
+        let exp_phase = phase_bit_for_seq(exp_seq);
+        if ((w7 ^ exp_phase) & SIGN_BIT) != 0 {
+            return false;
+        }
+        let fid = ((w7 >> 16) & 0xFFFF) as usize;
+        let ok_fid = match sh.topo {
+            Topo::Sf1c => fid == 0,
+            Topo::Mf4c => (fid & 3) == wid,
+        };
+        if (w7 & 0xFFFF) != (exp_seq >> 48) || !ok_fid {
+            emit.local_corrupt += 1;
+        }
+        emit.n += 1;
+        true
+    }
+
+    fn run_worker_read_8b(
+        sh: &SharedState,
+        wid: usize,
+        ring_base: *const u8,
+        max_k: usize,
+        emit: &mut CoreEmitter<'_>,
+    ) {
+        let mut expected_seq = 1u64;
+        let mut empty_sync_cnt = 0u32;
+        while sh.active.load(Ordering::Relaxed) {
+            while emit.n < max_k {
+                let rem = max_k - emit.n;
+                match sh.poll_mode {
+                    PollMode::U8 if rem >= 8 && sh.bar4_mode == Bar4Mode::Nc => {
+                        let p0 = unsafe { ring_base.add((((expected_seq - 1) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p1 = unsafe { ring_base.add(((expected_seq as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p2 = unsafe { ring_base.add((((expected_seq + 1) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p3 = unsafe { ring_base.add((((expected_seq + 2) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p4 = unsafe { ring_base.add((((expected_seq + 3) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p5 = unsafe { ring_base.add((((expected_seq + 4) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p6 = unsafe { ring_base.add((((expected_seq + 5) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p7 = unsafe { ring_base.add((((expected_seq + 6) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let vs = unsafe { load_8x8b_w7(p0, p1, p2, p3, p4, p5, p6, p7) };
+                        let mut broke = false;
+                        for v in vs {
+                            if verify_8b_w7(sh, wid, emit, v, expected_seq) {
+                                expected_seq += 1;
+                            } else {
+                                emit.local_empty += 1;
+                                broke = true;
+                                break;
+                            }
+                        }
+                        if broke {
+                            break;
+                        }
+                    }
+                    PollMode::U4 | PollMode::AdaptU4 if rem >= 4 && sh.bar4_mode == Bar4Mode::Nc => {
+                        let p0 = unsafe { ring_base.add((((expected_seq - 1) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p1 = unsafe { ring_base.add(((expected_seq as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p2 = unsafe { ring_base.add((((expected_seq + 1) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let p3 = unsafe { ring_base.add((((expected_seq + 2) as usize) & RING_MASK) * CELL_STRIDE) };
+                        let vs = unsafe { load_4x8b_w7(p0, p1, p2, p3) };
+                        let mut broke = false;
+                        for v in vs {
+                            if verify_8b_w7(sh, wid, emit, v, expected_seq) {
+                                expected_seq += 1;
+                            } else {
+                                emit.local_empty += 1;
+                                broke = true;
+                                break;
+                            }
+                        }
+                        if broke {
+                            break;
+                        }
+                    }
+                    _ => {
+                        let idx = ((expected_seq - 1) as usize) & RING_MASK;
+                        let p = unsafe { ring_base.add(idx * CELL_STRIDE) };
+                        let w7 = if sh.bar4_mode == Bar4Mode::Wb {
+                            unsafe { (&*(p.add(56) as *const AtomicU64)).load(Ordering::Acquire) }
+                        } else {
+                            unsafe { load_8b_w7(p) }
+                        };
+                        if verify_8b_w7(sh, wid, emit, w7, expected_seq) {
+                            expected_seq += 1;
+                        } else {
+                            emit.local_empty += 1;
+                            break;
+                        }
+                    }
+                }
+            }
+            if emit.n > 0 {
+                emit.flush_batch();
+                empty_sync_cnt = 0;
+            } else {
+                empty_sync_cnt = empty_sync_cnt.wrapping_add(1);
+                if empty_sync_cnt == 4096 {
+                    emit.flush_credit();
+                }
+                if (empty_sync_cnt & 63) == 0 {
+                    emit.publish_stats();
+                }
+            }
+        }
+    }
+
     fn run_worker(arg: &WorkerArg) {
         let sh = &arg.shared;
         let wid = arg.wid;
         let ring_base = unsafe { sh.bar4_poll_ptr.add(wid * RING_BYTES) };
         let max_k = sh.dyn_max.clamp(1, 32);
         let mut emit = CoreEmitter::new(sh, wid, arg.lcore_id);
+        if sh.read_8b {
+            run_worker_read_8b(sh, wid, ring_base, max_k, &mut emit);
+            emit.flush_batch();
+            emit.flush_credit();
+            emit.publish_stats();
+            return;
+        }
         let mut expected_seq = 1u64;
         let mut empty_sync_cnt = 0u32;
 
         match sh.poll_mode {
-            PollMode::U1 | PollMode::U1Prfm | PollMode::U1PrfmKeep => {
+            PollMode::U1 | PollMode::U1Prfm | PollMode::U1PrfmKeep | PollMode::U8 => {
                 let do_prfm = matches!(sh.poll_mode, PollMode::U1Prfm | PollMode::U1PrfmKeep);
                 let prfm_keep = sh.poll_mode == PollMode::U1PrfmKeep;
                 let mut hit_streak = 0u32;
@@ -1546,6 +1748,7 @@ mod imp {
             work_mode: args.work_mode,
             dyn_max: args.dyn_max,
             wb_civac: args.wb_civac,
+            read_8b: args.read_8b,
             credit_step: args.credit_step,
             bar4_poll_ptr,
             hdr48_apad6,
