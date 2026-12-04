@@ -125,6 +125,9 @@ mod imp {
         /// Host TX trailing-first batch size `B` per card-core ring (`1` = normal FIFO, `>=2` = write trailing `B-1` slots, `sfence`, then head slot `0`).
         #[arg(long, default_value_t = 1)]
         tx_batch: usize,
+        /// Omit `_mm_sfence()` between trailing slots `1..B-1` and head slot `0` (safe because every slot carries its own 4-beat 1-bit phase toggle).
+        #[arg(long, default_value_t = false)]
+        tx_no_sfence: bool,
     }
 
     fn pin_cpu(cpu: usize) {
@@ -742,8 +745,10 @@ mod imp {
                         }
                         unsafe { movdir64b(p, &cell) };
                     }
-                    // Strict store barrier so all trailing slots enter PCIe before head slot `0`.
-                    unsafe { std::arch::x86_64::_mm_sfence() };
+                    // Optional strict store barrier so all trailing slots enter PCIe before head slot `0`.
+                    if !args.tx_no_sfence {
+                        unsafe { std::arch::x86_64::_mm_sfence() };
+                    }
                     // Finally write head slot `0`, waking the polling card core onto the already-landed batch.
                     {
                         let rseq = base_rseq;
@@ -886,7 +891,7 @@ mod imp {
             String::new()
         };
         println!(
-            "MRV272_RESULT {{\"exp\":\"{}\",\"rep\":{},\"topo\":\"{}\",\"work_mode\":\"{}\",\"card_cores\":{},\"msg_bytes\":64,\"window\":{},\"tx_batch\":{},\"flows\":{},\"pace_mpps\":{:.2},\"dt_s\":{dt_s:.6},\"sent_win\":{sent_win},\"done_win\":{done_win},\"mpps\":{mpps:.3},\"gbps\":{gbps:.3},\"p50_ns\":{p50:.1},\"p99_ns\":{p99:.1},\"p999_ns\":{p999:.1},\"lat_samples\":{},\"lost\":{lost},\"bad\":{bad},\"torn\":{torn},\"ooo\":{ooo},\"minor_pf\":{minor_pf},\"major_pf\":{major_pf},\"host_min_pct\":{host_min_pct:.3},\"host_pmu\":{hpmu_json},\"card\":{card_snap}{trace_json}{nbr_json}}}",
+            "MRV272_RESULT {{\"exp\":\"{}\",\"rep\":{},\"topo\":\"{}\",\"work_mode\":\"{}\",\"card_cores\":{},\"msg_bytes\":64,\"window\":{},\"tx_batch\":{},\"tx_no_sfence\":{},\"flows\":{},\"pace_mpps\":{:.2},\"dt_s\":{dt_s:.6},\"sent_win\":{sent_win},\"done_win\":{done_win},\"mpps\":{mpps:.3},\"gbps\":{gbps:.3},\"p50_ns\":{p50:.1},\"p99_ns\":{p99:.1},\"p999_ns\":{p999:.1},\"lat_samples\":{},\"lost\":{lost},\"bad\":{bad},\"torn\":{torn},\"ooo\":{ooo},\"minor_pf\":{minor_pf},\"major_pf\":{major_pf},\"host_min_pct\":{host_min_pct:.3},\"host_pmu\":{hpmu_json},\"card\":{card_snap}{trace_json}{nbr_json}}}",
             args.exp,
             args.rep,
             args.topo.as_str(),
@@ -897,6 +902,7 @@ mod imp {
             nb_workers,
             args.window,
             tx_batch,
+            args.tx_no_sfence,
             eff_flows,
             args.pace_mpps,
             lats.len(),
