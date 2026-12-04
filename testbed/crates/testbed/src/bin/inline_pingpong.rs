@@ -76,6 +76,9 @@ mod imp {
         /// Doorbell ablation mode (MRV-350): none (inline), unfenced (extra MMIO DB), fenced (SFENCE + extra MMIO DB).
         #[arg(long, value_enum, default_value_t = DoorbellMode::None)]
         doorbell_mode: DoorbellMode,
+        /// Doorbell batching size B (MRV-350): issue 1 doorbell per B cells (default 1).
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..=1024))]
+        doorbell_batch: u64,
         #[arg(long, value_enum, default_value_t = ReplyPath::Sdp)]
         reply: ReplyPath,
         /// PF BAR4 (sysfs resource file; chowned by bench/host_dpdk_up.sh).
@@ -184,10 +187,10 @@ mod imp {
             }
         };
         let mode = match args.doorbell_mode {
-            DoorbellMode::None if args.fence => "movdir64b+sfence",
-            DoorbellMode::None => "movdir64b",
-            DoorbellMode::Unfenced => "movdir64b+db",
-            DoorbellMode::Fenced => "movdir64b+sfence+db",
+            DoorbellMode::None if args.fence => "movdir64b+sfence".to_owned(),
+            DoorbellMode::None => "movdir64b".to_owned(),
+            DoorbellMode::Unfenced => format!("movdir64b+db(B={})", args.doorbell_batch),
+            DoorbellMode::Fenced => format!("movdir64b+sfence+db(B={})", args.doorbell_batch),
         };
         let reply = match args.reply {
             ReplyPath::Sdp => "sdp".to_owned(),
@@ -274,6 +277,7 @@ mod imp {
             // SAFETY: the offset is a 64 B-aligned cell inside the mapped slot, and
             // MOVDIR64B support was checked above.
             unsafe { movdir64b(slot.as_ptr().add(Cell::offset(base + seq)), &cell) };
+            let ring_db = seq.is_multiple_of(args.doorbell_batch);
             match args.doorbell_mode {
                 DoorbellMode::None => {
                     if args.fence {
@@ -281,11 +285,15 @@ mod imp {
                     }
                 }
                 DoorbellMode::Unfenced => {
-                    slot.write_u64(DOORBELL_OFFSET, base + seq);
+                    if ring_db {
+                        slot.write_u64(DOORBELL_OFFSET, base + seq);
+                    }
                 }
                 DoorbellMode::Fenced => {
-                    sfence();
-                    slot.write_u64(DOORBELL_OFFSET, base + seq);
+                    if ring_db {
+                        sfence();
+                        slot.write_u64(DOORBELL_OFFSET, base + seq);
+                    }
                 }
             }
             Ok(())

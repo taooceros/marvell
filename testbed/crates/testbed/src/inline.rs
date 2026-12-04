@@ -98,6 +98,14 @@ pub const FETCH_CELLS: usize = 16384;
 /// takes, so the card must run no ring cores), and the fetch core reads only
 /// the requests the latest doorbell says are published.
 pub const FETCH_TRIGGER_OFFSET: usize = READY_OFFSET + 160;
+/// Host-RAM credit ring IOVA (8 x 64 B lines, one per card ring core): when
+/// non-zero, each card ring core pushes its updated `next` sequence to host
+/// memory via PEM0 WC so the host checks credit in L1/L2 (~1 ns) instead of
+/// reading BAR4 UC MMIO (~2.5 us).
+pub const CREDIT_RING_OFFSET: usize = READY_OFFSET + 168;
+/// Credit push stride (cells across the ring) before a ring core emits a
+/// host-RAM PEM0 WC credit update; 0 defaults to 1.
+pub const CREDIT_STRIDE_OFFSET: usize = READY_OFFSET + 176;
 /// Unused word 7 of control cell 2 (distinct 64 B BAR4 cache line from all
 /// request cells), used as a separate MMIO doorbell register in MRV-350
 /// inline-notification vs separate-doorbell ablations.

@@ -51,9 +51,10 @@ mod imp {
     use clap::{Parser, ValueEnum};
     use dpdk::{Burst, Eal, HostDir, HostDma, Mempool, Memzone, PcieFunction, Port, TxQueue, rdtsc};
     use testbed::inline::{
-        CORES_OFFSET, Cell, DONE_OFFSET, FETCH_CELLS, FETCH_NEXT_OFFSET, FETCH_RING_OFFSET, FETCH_TRIGGER_OFFSET,
-        MAX_CORES, NONCE_OFFSET, READY, READY_OFFSET, REPLY_CELLS, REPLY_NONE, REPLY_PULL, REPLY_RING_OFFSET, SLOT,
-        SLOT_BYTES, STREAM_CORES_OFFSET, STREAM_OFFSET, STREAM_RING_OFFSET, Slot, TAKEN_OFFSET, next_offset,
+        CORES_OFFSET, CREDIT_RING_OFFSET, CREDIT_STRIDE_OFFSET, Cell, DONE_OFFSET, FETCH_CELLS, FETCH_NEXT_OFFSET,
+        FETCH_RING_OFFSET, FETCH_TRIGGER_OFFSET, MAX_CORES, NONCE_OFFSET, READY, READY_OFFSET, REPLY_CELLS,
+        REPLY_NONE, REPLY_PULL, REPLY_RING_OFFSET, SLOT, SLOT_BYTES, STREAM_CORES_OFFSET, STREAM_OFFSET,
+        STREAM_RING_OFFSET, Slot, TAKEN_OFFSET, next_offset,
     };
     use testbed::lease;
     use testbed::mmio::{
@@ -350,6 +351,33 @@ mod imp {
             self.stored += 1;
             Ok(())
         }
+
+        /// Push this core's updated `next` sequence into host RAM (`core * 64`)
+        /// via PEM0 WC so the host checks credit without BAR4 UC MMIO reads.
+        fn send_credit(&mut self, core: usize, next: u64, ring: u64) -> Result<(), Box<dyn Error>> {
+            if ring != self.target {
+                let offset = ring % OUTBOUND_REGION_BYTES;
+                if offset + (MAX_CORES * 64) as u64 > OUTBOUND_REGION_BYTES {
+                    return Err(format!("host credit ring {ring:#x} crosses a 2 GiB outbound region").into());
+                }
+                if self.wc {
+                    // SAFETY: a barrier.
+                    unsafe { std::arch::asm!("dsb sy", options(nostack, preserves_flags)) };
+                }
+                self.window.retarget(ring - offset)?;
+                self.target = ring;
+            }
+            let at = (self.target % OUTBOUND_REGION_BYTES) as usize + core * 64;
+            // SAFETY: 64 B-aligned line inside the host credit ring.
+            let dst = unsafe { self.window.as_ptr().add(at) };
+            let words = [next, 0, 0, 0, 0, 0, 0, next];
+            if self.wc {
+                unsafe { store64_gathered(dst, &words) };
+            } else {
+                unsafe { store64_head_last(dst, &words) };
+            }
+            Ok(())
+        }
     }
 
     /// How a core writes replies into the host's reply ring.
@@ -429,6 +457,8 @@ mod imp {
         let requests_iova = sh.ring.iova(); // the request cells, as the DPI engine sees them
         let stride = sh.ring_cores as u64;
         let mut next = ring_index as u64 + 1;
+        let mut last_credit = next;
+        let mut last_credit_ring = 0u64;
         let mut st = CoreStats::default();
         let mut burst: Burst = Burst::new();
         // The stream length this core has already served (0 = none).
@@ -493,12 +523,32 @@ mod imp {
                 }
                 next += stride;
             }
+            let credit_ring = sh.control(CREDIT_RING_OFFSET).load(Ordering::Relaxed);
+            if credit_ring != last_credit_ring {
+                last_credit_ring = credit_ring;
+                last_credit = next;
+            }
             if next == first {
+                if credit_ring != 0 && next > last_credit {
+                    if let Some(RingWriter::Store(store)) = &mut writer {
+                        store.send_credit(ring_index, next, credit_ring)?;
+                        last_credit = next;
+                    }
+                }
                 st.empty += 1;
                 continue;
             }
             st.taken += (next - first) / stride;
             sh.control(next_offset(ring_index)).store(next, Ordering::Relaxed);
+            if credit_ring != 0 {
+                let cstride = sh.control(CREDIT_STRIDE_OFFSET).load(Ordering::Relaxed).max(1);
+                if next.saturating_sub(last_credit) >= cstride {
+                    if let Some(RingWriter::Store(store)) = &mut writer {
+                        store.send_credit(ring_index, next, credit_ring)?;
+                        last_credit = next;
+                    }
+                }
+            }
             while !burst.is_empty() {
                 st.sdp += txq.tx(&mut burst) as u64;
             }

@@ -1,0 +1,96 @@
+{"exp": "h2c_1c_host_credit", "S": 4, "host_cores": 1, "rep": 1, "host_mpps": 3.87, "card_mpps": 3.87, "stall_pct": 92.48}
+{"exp": "h2c_1c_host_credit", "S": 4, "host_cores": 1, "rep": 2, "host_mpps": 3.87, "card_mpps": 3.87, "stall_pct": 92.48}
+{"exp": "h2c_1c_host_credit", "S": 4, "host_cores": 1, "rep": 3, "host_mpps": 3.87, "card_mpps": 3.87, "stall_pct": 92.44}
+{"exp": "h2c_4c_host_credit", "S": 4, "host_cores": 4, "rep": 1, "host_mpps": 3.7, "card_mpps": 3.7, "stall_pct": 98.25}
+{"exp": "h2c_4c_host_credit", "S": 4, "host_cores": 4, "rep": 2, "host_mpps": 3.72, "card_mpps": 3.72, "stall_pct": 98.34}
+{"exp": "h2c_4c_host_credit", "S": 4, "host_cores": 4, "rep": 3, "host_mpps": 3.77, "card_mpps": 3.77, "stall_pct": 98.48}
+{"exp": "burst_64_host_credit", "S": 4, "burst": 64, "rep": 1, "mpps": 3.34, "stall_pct": 77.69, "p50_us": 15.84, "p99_us": 19.53}
+{"exp": "burst_256_host_credit", "S": 4, "burst": 256, "rep": 1, "mpps": 3.69, "stall_pct": 89.64, "p50_us": 65.96, "p99_us": 71.77}
+{"exp": "h2c_1c_host_credit", "S": 8, "host_cores": 1, "rep": 1, "host_mpps": 7.29, "card_mpps": 7.29, "stall_pct": 90.99}
+{"exp": "h2c_1c_host_credit", "S": 8, "host_cores": 1, "rep": 2, "host_mpps": 7.29, "card_mpps": 7.29, "stall_pct": 90.95}
+{"exp": "h2c_1c_host_credit", "S": 8, "host_cores": 1, "rep": 3, "host_mpps": 7.29, "card_mpps": 7.29, "stall_pct": 90.93}
+{"exp": "h2c_4c_host_credit", "S": 8, "host_cores": 4, "rep": 1, "host_mpps": 6.65, "card_mpps": 6.65, "stall_pct": 97.12}
+{"exp": "h2c_4c_host_credit", "S": 8, "host_cores": 4, "rep": 2, "host_mpps": 6.74, "card_mpps": 6.74, "stall_pct": 97.39}
+{"exp": "h2c_4c_host_credit", "S": 8, "host_cores": 4, "rep": 3, "host_mpps": 6.76, "card_mpps": 6.76, "stall_pct": 97.38}
+{"exp": "burst_64_host_credit", "S": 8, "burst": 64, "rep": 1, "mpps": 4.95, "stall_pct": 58.13, "p50_us": 10.96, "p99_us": 11.53}
+{"exp": "burst_256_host_credit", "S": 8, "burst": 256, "rep": 1, "mpps": 6.63, "stall_pct": 81.49, "p50_us": 35.68, "p99_us": 39.82}
+{"exp": "h2c_1c_host_credit", "S": 16, "host_cores": 1, "rep": 1, "host_mpps": 13.36, "card_mpps": 13.36, "stall_pct": 88.19}
+{"exp": "h2c_1c_host_credit", "S": 16, "host_cores": 1, "rep": 2, "host_mpps": 13.34, "card_mpps": 13.34, "stall_pct": 88.21}
+{"exp": "h2c_1c_host_credit", "S": 16, "host_cores": 1, "rep": 3, "host_mpps": 13.36, "card_mpps": 13.35, "stall_pct": 88.19}
+{"exp": "h2c_4c_host_credit", "S": 16, "host_cores": 4, "rep": 1, "host_mpps": 12.51, "card_mpps": 12.51, "stall_pct": 95.28}
+{"exp": "h2c_4c_host_credit", "S": 16, "host_cores": 4, "rep": 2, "host_mpps": 12.69, "card_mpps": 12.69, "stall_pct": 96.15}
+{"exp": "h2c_4c_host_credit", "S": 16, "host_cores": 4, "rep": 3, "host_mpps": 12.7, "card_mpps": 12.7, "stall_pct": 96.15}
+{"exp": "burst_64_host_credit", "S": 16, "burst": 64, "rep": 1, "mpps": 7.11, "stall_pct": 36.51, "p50_us": 6.64, "p99_us": 7.64}
+{"exp": "burst_256_host_credit", "S": 16, "burst": 256, "rep": 1, "mpps": 10.93, "stall_pct": 68.39, "p50_us": 21.2, "p99_us": 23.83}
+{"exp": "h2c_1c_host_credit", "S": 32, "host_cores": 1, "rep": 1, "host_mpps": 13.09, "card_mpps": 13.09, "stall_pct": 76.12}
+{"exp": "h2c_1c_host_credit", "S": 32, "host_cores": 1, "rep": 2, "host_mpps": 13.09, "card_mpps": 13.09, "stall_pct": 76.22}
+{"exp": "h2c_1c_host_credit", "S": 32, "host_cores": 1, "rep": 3, "host_mpps": 13.09, "card_mpps": 13.09, "stall_pct": 76.19}
+{"exp": "h2c_4c_host_credit", "S": 32, "host_cores": 4, "rep": 1, "host_mpps": 18.8, "card_mpps": 18.8, "stall_pct": 85.97}
+{"exp": "h2c_4c_host_credit", "S": 32, "host_cores": 4, "rep": 2, "host_mpps": 18.83, "card_mpps": 18.83, "stall_pct": 86.06}
+{"exp": "h2c_4c_host_credit", "S": 32, "host_cores": 4, "rep": 3, "host_mpps": 19.14, "card_mpps": 19.14, "stall_pct": 87.09}
+{"exp": "burst_64_host_credit", "S": 32, "burst": 64, "rep": 1, "mpps": 9.74, "stall_pct": 19.21, "p50_us": 4.46, "p99_us": 6.44}
+{"exp": "burst_256_host_credit", "S": 32, "burst": 256, "rep": 1, "mpps": 14.83, "stall_pct": 55.76, "p50_us": 13.31, "p99_us": 20.03}
+{"exp": "h2c_1c_host_credit", "S": 64, "host_cores": 1, "rep": 1, "host_mpps": 13.05, "card_mpps": 13.05, "stall_pct": 74.68}
+{"exp": "h2c_1c_host_credit", "S": 64, "host_cores": 1, "rep": 2, "host_mpps": 13.03, "card_mpps": 13.03, "stall_pct": 74.82}
+{"exp": "h2c_1c_host_credit", "S": 64, "host_cores": 1, "rep": 3, "host_mpps": 13.05, "card_mpps": 13.05, "stall_pct": 74.71}
+{"exp": "h2c_4c_host_credit", "S": 64, "host_cores": 4, "rep": 1, "host_mpps": 13.26, "card_mpps": 13.25, "stall_pct": 85.47}
+{"exp": "h2c_4c_host_credit", "S": 64, "host_cores": 4, "rep": 2, "host_mpps": 13.26, "card_mpps": 13.26, "stall_pct": 88.1}
+{"exp": "h2c_4c_host_credit", "S": 64, "host_cores": 4, "rep": 3, "host_mpps": 13.25, "card_mpps": 13.25, "stall_pct": 88.37}
+{"exp": "burst_64_host_credit", "S": 64, "burst": 64, "rep": 1, "mpps": 11.81, "stall_pct": 0.12, "p50_us": 0.53, "p99_us": 5.46}
+{"exp": "burst_256_host_credit", "S": 64, "burst": 256, "rep": 1, "mpps": 14.73, "stall_pct": 41.55, "p50_us": 11.34, "p99_us": 16.34}
+{"exp": "h2c_1c_host_credit", "S": 128, "host_cores": 1, "rep": 1, "host_mpps": 13.05, "card_mpps": 13.05, "stall_pct": 75.09}
+{"exp": "h2c_1c_host_credit", "S": 128, "host_cores": 1, "rep": 2, "host_mpps": 13.05, "card_mpps": 13.05, "stall_pct": 63.3}
+{"exp": "h2c_1c_host_credit", "S": 128, "host_cores": 1, "rep": 3, "host_mpps": 13.05, "card_mpps": 13.04, "stall_pct": 74.98}
+{"exp": "h2c_4c_host_credit", "S": 128, "host_cores": 4, "rep": 1, "host_mpps": 13.24, "card_mpps": 13.23, "stall_pct": 85.84}
+{"exp": "h2c_4c_host_credit", "S": 128, "host_cores": 4, "rep": 2, "host_mpps": 13.25, "card_mpps": 13.25, "stall_pct": 88.35}
+{"exp": "h2c_4c_host_credit", "S": 128, "host_cores": 4, "rep": 3, "host_mpps": 13.25, "card_mpps": 13.25, "stall_pct": 88.58}
+{"exp": "burst_64_host_credit", "S": 128, "burst": 64, "rep": 1, "mpps": 11.74, "stall_pct": 0.12, "p50_us": 0.5, "p99_us": 5.46}
+{"exp": "burst_256_host_credit", "S": 128, "burst": 256, "rep": 1, "mpps": 14.52, "stall_pct": 19.38, "p50_us": 6.84, "p99_us": 11.14}
+{"exp": "h2c_1c_host_credit", "S": 256, "host_cores": 1, "rep": 1, "host_mpps": 13.02, "card_mpps": 13.02, "stall_pct": 75.45}
+{"exp": "h2c_1c_host_credit", "S": 256, "host_cores": 1, "rep": 2, "host_mpps": 13.05, "card_mpps": 13.04, "stall_pct": 75.53}
+{"exp": "h2c_1c_host_credit", "S": 256, "host_cores": 1, "rep": 3, "host_mpps": 13.04, "card_mpps": 13.04, "stall_pct": 75.61}
+{"exp": "h2c_4c_host_credit", "S": 256, "host_cores": 4, "rep": 1, "host_mpps": 13.25, "card_mpps": 13.24, "stall_pct": 86.15}
+{"exp": "h2c_4c_host_credit", "S": 256, "host_cores": 4, "rep": 2, "host_mpps": 13.24, "card_mpps": 13.24, "stall_pct": 88.28}
+{"exp": "h2c_4c_host_credit", "S": 256, "host_cores": 4, "rep": 3, "host_mpps": 13.25, "card_mpps": 13.25, "stall_pct": 88.33}
+{"exp": "burst_64_host_credit", "S": 256, "burst": 64, "rep": 1, "mpps": 11.6, "stall_pct": 0.12, "p50_us": 0.54, "p99_us": 5.79}
+{"exp": "burst_256_host_credit", "S": 256, "burst": 256, "rep": 1, "mpps": 14.11, "stall_pct": 0.04, "p50_us": 1.86, "p99_us": 18.94}
+{"exp": "h2c_1c_host_credit", "S": 512, "host_cores": 1, "rep": 1, "host_mpps": 13.03, "card_mpps": 13.03, "stall_pct": 76.35}
+{"exp": "h2c_1c_host_credit", "S": 512, "host_cores": 1, "rep": 2, "host_mpps": 13.02, "card_mpps": 13.02, "stall_pct": 76.88}
+{"exp": "h2c_1c_host_credit", "S": 512, "host_cores": 1, "rep": 3, "host_mpps": 13.0, "card_mpps": 13.0, "stall_pct": 76.87}
+{"exp": "h2c_4c_host_credit", "S": 512, "host_cores": 4, "rep": 1, "host_mpps": 13.27, "card_mpps": 13.26, "stall_pct": 80.98}
+{"exp": "h2c_4c_host_credit", "S": 512, "host_cores": 4, "rep": 2, "host_mpps": 13.28, "card_mpps": 13.27, "stall_pct": 83.86}
+{"exp": "h2c_4c_host_credit", "S": 512, "host_cores": 4, "rep": 3, "host_mpps": 13.26, "card_mpps": 13.26, "stall_pct": 83.79}
+{"exp": "burst_64_host_credit", "S": 512, "burst": 64, "rep": 1, "mpps": 11.76, "stall_pct": 0.12, "p50_us": 0.53, "p99_us": 5.4}
+{"exp": "burst_256_host_credit", "S": 512, "burst": 256, "rep": 1, "mpps": 14.55, "stall_pct": 0.04, "p50_us": 2.03, "p99_us": 18.78}
+{"exp": "h2c_1c_host_credit", "S": 1024, "host_cores": 1, "rep": 1, "host_mpps": 30.08, "card_mpps": 30.07, "stall_pct": 63.29}
+{"exp": "h2c_1c_host_credit", "S": 1024, "host_cores": 1, "rep": 2, "host_mpps": 30.09, "card_mpps": 30.09, "stall_pct": 63.4}
+{"exp": "h2c_1c_host_credit", "S": 1024, "host_cores": 1, "rep": 3, "host_mpps": 30.08, "card_mpps": 30.07, "stall_pct": 63.22}
+{"exp": "h2c_4c_host_credit", "S": 1024, "host_cores": 4, "rep": 1, "host_mpps": 35.36, "card_mpps": 35.35, "stall_pct": 88.98}
+{"exp": "h2c_4c_host_credit", "S": 1024, "host_cores": 4, "rep": 2, "host_mpps": 35.29, "card_mpps": 35.28, "stall_pct": 88.91}
+{"exp": "h2c_4c_host_credit", "S": 1024, "host_cores": 4, "rep": 3, "host_mpps": 35.42, "card_mpps": 35.41, "stall_pct": 88.97}
+{"exp": "burst_64_host_credit", "S": 1024, "burst": 64, "rep": 1, "mpps": 12.12, "stall_pct": 0.13, "p50_us": 0.49, "p99_us": 5.73}
+{"exp": "burst_256_host_credit", "S": 1024, "burst": 256, "rep": 1, "mpps": 13.97, "stall_pct": 0.04, "p50_us": 1.86, "p99_us": 19.49}
+{"exp": "h2c_1c_host_credit", "S": 2048, "host_cores": 1, "rep": 1, "host_mpps": 46.46, "card_mpps": 46.45, "stall_pct": 10.26}
+{"exp": "h2c_1c_host_credit", "S": 2048, "host_cores": 1, "rep": 2, "host_mpps": 46.32, "card_mpps": 46.31, "stall_pct": 10.23}
+{"exp": "h2c_1c_host_credit", "S": 2048, "host_cores": 1, "rep": 3, "host_mpps": 46.45, "card_mpps": 46.44, "stall_pct": 10.28}
+{"exp": "h2c_4c_host_credit", "S": 2048, "host_cores": 4, "rep": 1, "host_mpps": 93.65, "card_mpps": 93.55, "stall_pct": 35.06}
+{"exp": "h2c_4c_host_credit", "S": 2048, "host_cores": 4, "rep": 2, "host_mpps": 94.19, "card_mpps": 94.05, "stall_pct": 35.13}
+{"exp": "h2c_4c_host_credit", "S": 2048, "host_cores": 4, "rep": 3, "host_mpps": 93.44, "card_mpps": 93.33, "stall_pct": 34.93}
+{"exp": "burst_64_host_credit", "S": 2048, "burst": 64, "rep": 1, "mpps": 12.07, "stall_pct": 0.12, "p50_us": 0.49, "p99_us": 6.32}
+{"exp": "burst_256_host_credit", "S": 2048, "burst": 256, "rep": 1, "mpps": 13.68, "stall_pct": 0.04, "p50_us": 1.86, "p99_us": 20.55}
+{"exp": "h2c_1c_host_credit", "S": 4096, "host_cores": 1, "rep": 1, "host_mpps": 87.92, "card_mpps": 87.87, "stall_pct": 0.24}
+{"exp": "h2c_1c_host_credit", "S": 4096, "host_cores": 1, "rep": 2, "host_mpps": 87.56, "card_mpps": 87.52, "stall_pct": 0.26}
+{"exp": "h2c_1c_host_credit", "S": 4096, "host_cores": 1, "rep": 3, "host_mpps": 87.29, "card_mpps": 87.23, "stall_pct": 0.2}
+{"exp": "h2c_4c_host_credit", "S": 4096, "host_cores": 4, "rep": 1, "host_mpps": 155.49, "card_mpps": 155.17, "stall_pct": 18.64}
+{"exp": "h2c_4c_host_credit", "S": 4096, "host_cores": 4, "rep": 2, "host_mpps": 155.7, "card_mpps": 155.4, "stall_pct": 19.22}
+{"exp": "h2c_4c_host_credit", "S": 4096, "host_cores": 4, "rep": 3, "host_mpps": 155.33, "card_mpps": 155.0, "stall_pct": 18.76}
+{"exp": "burst_64_host_credit", "S": 4096, "burst": 64, "rep": 1, "mpps": 11.91, "stall_pct": 0.12, "p50_us": 0.49, "p99_us": 6.04}
+{"exp": "burst_256_host_credit", "S": 4096, "burst": 256, "rep": 1, "mpps": 14.32, "stall_pct": 0.04, "p50_us": 1.84, "p99_us": 17.54}
+{"exp": "h2c_1c_host_credit", "S": 8192, "host_cores": 1, "rep": 1, "host_mpps": 89.27, "card_mpps": 89.22, "stall_pct": 0.04}
+{"exp": "h2c_1c_host_credit", "S": 8192, "host_cores": 1, "rep": 2, "host_mpps": 88.6, "card_mpps": 88.56, "stall_pct": 0.03}
+{"exp": "h2c_1c_host_credit", "S": 8192, "host_cores": 1, "rep": 3, "host_mpps": 88.44, "card_mpps": 88.4, "stall_pct": 0.03}
+{"exp": "h2c_4c_host_credit", "S": 8192, "host_cores": 4, "rep": 1, "host_mpps": 163.9, "card_mpps": 163.54, "stall_pct": 3.7}
+{"exp": "h2c_4c_host_credit", "S": 8192, "host_cores": 4, "rep": 2, "host_mpps": 165.14, "card_mpps": 164.79, "stall_pct": 3.67}
+{"exp": "h2c_4c_host_credit", "S": 8192, "host_cores": 4, "rep": 3, "host_mpps": 166.26, "card_mpps": 165.89, "stall_pct": 3.07}
+{"exp": "burst_64_host_credit", "S": 8192, "burst": 64, "rep": 1, "mpps": 11.71, "stall_pct": 0.12, "p50_us": 0.49, "p99_us": 6.34}
+{"exp": "burst_256_host_credit", "S": 8192, "burst": 256, "rep": 1, "mpps": 13.94, "stall_pct": 0.04, "p50_us": 1.87, "p99_us": 19.35}
