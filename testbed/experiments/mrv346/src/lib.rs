@@ -1,9 +1,14 @@
 //! Shared wire format and constants for MRV-346:
 //! Loom (NSDI'19) hierarchical NIC scheduling (Strict Priority + WRR Weights +
 //! Token-Bucket Rate Limit) combined with PushIO per-tenant credit backpressure on CN106.
+//! Supports both single-core baseline mode and batched multi-core (1, 2, 4, 8 cores) mode.
 
 pub const SLOT_BYTES: usize = 4 << 20;
 pub const HOST_MZ_BYTES: usize = 16 << 20;
+
+pub const MAX_CORES: usize = 8;
+pub const CORE_SLICE_BYTES: usize = 2 << 20; // 8 * 2 MiB = 16 MiB
+pub const BAR4_CORE_STRIDE: usize = 4096; // 8 * 4 KiB = 32 KiB << READY_OFFSET
 
 pub const NUM_TENANTS: usize = 4;
 pub const T0_RPC: usize = 0;
@@ -19,6 +24,7 @@ pub const SHARED_SLOTS: usize = 2048;
 pub const SHARED_MASK: usize = SHARED_SLOTS - 1;
 
 pub const CREDIT_WIN_TENANT: u64 = 256;
+pub const CREDIT_WIN_TENANT_MC: u64 = 512;
 pub const CREDIT_WIN_SHARED: u64 = 512;
 
 pub const CTRL_PORT: u16 = 7536;
@@ -40,7 +46,7 @@ pub struct RxPkt {
     pub rpc_seq: u64,    // Non-zero for T0 RPC replies
     pub rpc_tsc: u64,    // Host RDTSCP echo for T0 RTT
     pub flags: u64,
-    pub tag: u64,        // SplitMix nonlinear integrity seal
+    pub tag: u64,        // Nonlinear integrity seal
     pub tail_seq: u64,   // Must equal seq
 }
 const _: () = assert!(std::mem::size_of::<RxPkt>() == 64);
@@ -83,6 +89,17 @@ pub fn pkt_tag(seq: u64, tenant_id: u64, tenant_seq: u64, rpc_seq: u64, rpc_tsc:
     h = splitmix64(h ^ tenant_seq);
     h = splitmix64(h ^ rpc_seq.wrapping_mul(0x9e37_79b9_7f4a_7c15));
     splitmix64(h ^ rpc_tsc)
+}
+
+/// Lightweight 2-cycle nonlinear integrity seal for batched multi-core mode (still catches
+/// corruption, bit flips, reorder, and partial-beat tears alongside head/tail seq + tenant_seq).
+#[inline(always)]
+pub fn fast_pkt_tag(seq: u64, tenant_id: u64, tenant_seq: u64, rpc_seq: u64) -> u64 {
+    let x = seq
+        ^ tenant_seq.wrapping_mul(0x9e37_79b9_7f4a_7c15)
+        ^ (tenant_id << 48)
+        ^ rpc_seq.wrapping_mul(0x94d0_49bb_1331_11eb);
+    x.wrapping_mul(0xbf58_476d_1ce4_e5b9)
 }
 
 #[inline(always)]

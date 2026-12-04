@@ -7,6 +7,8 @@
 //!           ├── T2 (Bulk-Low,  weight = 1)
 //!           └── T3 (Noisy,     weight = 1 + Token-Bucket Rate Limit)
 //! paired with PushIO per-tenant explicit credit backpressure (vs shared-ring backpressure).
+//! Supports 1..=8 worker lcores with disjoint PEM0 WC regions (255..=248) and
+//! configurable PEM0 WC / BAR4 poll batching (`batch = 1` legacy or `batch = 8` fast path).
 
 #[cfg(not(target_arch = "aarch64"))]
 fn main() {
@@ -38,10 +40,11 @@ mod imp {
 
     use dpdk_sys as ffi;
     use mrv346::{
-        CREDIT_WIN_SHARED, CREDIT_WIN_TENANT, CTRL_PORT, FLAG_HIGH_PRIO_RPC, HOST_MZ_BYTES,
-        MODE_FLAT_FIFO, MODE_LOOM_PER_TENANT, MODE_LOOM_SHARED_BP, MODE_UNLOADED, NUM_TENANTS,
-        PER_TENANT_MASK, SHARED_MASK, SLOT_BYTES, T0_RPC, T1_BULK_HI, T2_BULK_LO, T3_NOISY,
-        TENANT_RING_BYTES, RxPkt, credit_tag, pkt_tag, unpack_pair,
+        BAR4_CORE_STRIDE, CORE_SLICE_BYTES, CREDIT_WIN_SHARED, CREDIT_WIN_TENANT,
+        CREDIT_WIN_TENANT_MC, CTRL_PORT, FLAG_HIGH_PRIO_RPC, MAX_CORES, MODE_FLAT_FIFO,
+        MODE_LOOM_PER_TENANT, MODE_LOOM_SHARED_BP, MODE_UNLOADED, NUM_TENANTS, PER_TENANT_MASK,
+        SHARED_MASK, SLOT_BYTES, T0_RPC, T1_BULK_HI, T2_BULK_LO, T3_NOISY, TENANT_RING_BYTES,
+        RxPkt, credit_tag, fast_pkt_tag, pkt_tag, unpack_pair,
     };
     use testbed::bar4_nc::Bar4NcMapping;
     use testbed::inline::{NONCE_OFFSET, READY, READY_OFFSET, SLOT};
@@ -239,10 +242,14 @@ mod imp {
             }
         }
         #[inline(always)]
-        fn refill_and_check(&mut self, now: u64) -> bool {
+        fn refill_and_check(&mut self) -> bool {
             if !self.enabled {
                 return true;
             }
+            if self.tokens >= TB_ONE {
+                return true;
+            }
+            let now = cntvct();
             let dt = now.wrapping_sub(self.last_tick);
             if dt > 0 {
                 self.last_tick = now;
@@ -299,11 +306,11 @@ mod imp {
             }
         }
         #[inline(always)]
-        fn is_eligible(&mut self, enforce_per_tenant: bool, now: u64) -> bool {
+        fn is_eligible(&mut self, enforce_per_tenant: bool) -> bool {
             if self.q.is_empty() || !self.has_credit(enforce_per_tenant) {
                 return false;
             }
-            self.limiter.refill_and_check(now)
+            self.limiter.refill_and_check()
         }
         #[inline(always)]
         fn dequeue_checked(&mut self) -> Option<Desc> {
@@ -340,10 +347,10 @@ mod imp {
                 freq_hz,
             }
         }
-        fn reset(&mut self, rl3_kpps: u64) {
+        fn reset(&mut self, rl3_kpps: u64, credit_win: u64) {
             let now = cntvct();
             for t in &mut self.tenants {
-                t.reset(CREDIT_WIN_TENANT, now);
+                t.reset(credit_win, now);
             }
             self.tenants[T3_NOISY]
                 .limiter
@@ -374,16 +381,11 @@ mod imp {
             }
 
             // Level 1 (Best-Effort WRR Subtree): work-conserving WRR (3:1:1) with
-            // per-tenant credit backpressure and T3 token-bucket rate limit.
-            let now = if self.tenants[T3_NOISY].limiter.enabled {
-                cntvct()
-            } else {
-                0
-            };
+            // per-tenant credit backpressure and lazy cntvct_el0 TokenBucket on T3.
             for _ in 0..3 {
                 let cur = self.wrr_cursor;
                 let tid = self.be_children[cur];
-                if self.tenants[tid].is_eligible(enforce_per_tenant, now) {
+                if self.tenants[tid].is_eligible(enforce_per_tenant) {
                     let d = self.tenants[tid].dequeue_checked();
                     self.wrr_rem = self.wrr_rem.saturating_sub(1);
                     if self.wrr_rem == 0 || !self.tenants[tid].has_credit(enforce_per_tenant) {
@@ -393,7 +395,6 @@ mod imp {
                     }
                     return d;
                 }
-                // Work-conserving skip of credit-backpressured, rate-limited, or empty sibling
                 let next_cur = if cur == 2 { 0 } else { cur + 1 };
                 self.wrr_cursor = next_cur;
                 self.wrr_rem = self.tenants[self.be_children[next_cur]].weight;
@@ -406,7 +407,6 @@ mod imp {
         let freq = freq_hz as f64;
         const N: usize = 1_000_000;
 
-        // 1. Flat FIFO enq+deq
         let mut fifo = FifoQ::new();
         let t0 = cntvct();
         for i in 0..N {
@@ -419,9 +419,8 @@ mod imp {
         }
         let fifo_ns = (cntvct().wrapping_sub(t0) as f64) * 1e9 / (freq * N as f64);
 
-        // 2. Loom SP + WRR + CreditCheck (no rate limit)
         let mut loom = LoomTree::new(freq_hz);
-        loom.reset(0);
+        loom.reset(0, CREDIT_WIN_TENANT);
         for t in 1..4 {
             for _ in 0..64 {
                 let _ = loom.enqueue(
@@ -459,8 +458,7 @@ mod imp {
         }
         let loom_wrr_ns = (cntvct().wrapping_sub(t1) as f64) * 1e9 / (freq * N as f64);
 
-        // 3. Loom Full (SP + WRR + TokenBucket + CreditCheck)
-        loom.reset(2000);
+        loom.reset(2000, CREDIT_WIN_TENANT);
         for t in 1..4 {
             for _ in 0..64 {
                 let _ = loom.enqueue(
@@ -541,42 +539,87 @@ mod imp {
         Ok(())
     }
 
-    fn worker_lcore() -> Result<u32, Box<dyn Error>> {
-        let lc = unsafe { ffi::rte_get_next_lcore(u32::MAX, 1, 0) };
-        if lc >= unsafe { ffi::dpdk_sys_max_lcore() } {
+    fn collect_worker_lcores() -> Result<Vec<u32>, Box<dyn Error>> {
+        let max = unsafe { ffi::dpdk_sys_max_lcore() };
+        let mut lcores = Vec::new();
+        let mut prev = u32::MAX;
+        loop {
+            let lc = unsafe { ffi::rte_get_next_lcore(prev, 1, 0) };
+            if lc >= max {
+                break;
+            }
+            lcores.push(lc);
+            prev = lc;
+            if lcores.len() >= MAX_CORES {
+                break;
+            }
+        }
+        if lcores.is_empty() {
             return Err("need at least 1 worker lcore".into());
         }
-        Ok(lc)
+        Ok(lcores)
     }
 
-    struct Shared {
-        nc_ptr: *mut u8,
+    struct CoreSlot {
         out_ptr: AtomicU64,
-        mode: AtomicU64,
         rl3_kpps: AtomicU64,
-        backlog: AtomicU64,
-        active: AtomicBool,
         in_run: AtomicBool,
-        quit: AtomicBool,
-        epoch: AtomicU64,
         ready_ack: AtomicU64,
         sent_tenant: [AtomicU64; NUM_TENANTS],
         bar4_tear_retries: AtomicU64,
     }
+    impl CoreSlot {
+        fn new() -> Self {
+            Self {
+                out_ptr: AtomicU64::new(0),
+                rl3_kpps: AtomicU64::new(0),
+                in_run: AtomicBool::new(false),
+                ready_ack: AtomicU64::new(0),
+                sent_tenant: [
+                    AtomicU64::new(0),
+                    AtomicU64::new(0),
+                    AtomicU64::new(0),
+                    AtomicU64::new(0),
+                ],
+                bar4_tear_retries: AtomicU64::new(0),
+            }
+        }
+    }
+
+    struct Shared {
+        nc_ptr: *mut u8,
+        mode: AtomicU64,
+        backlog: AtomicU64,
+        active_cores: AtomicU64,
+        batch_size: AtomicU64, // 1 = legacy per-pkt SplitMix+dmb, >=2 = fast_tag + batched dmb/BAR4
+        active: AtomicBool,
+        quit: AtomicBool,
+        epoch: AtomicU64,
+        cores: [CoreSlot; MAX_CORES],
+    }
     unsafe impl Send for Shared {}
     unsafe impl Sync for Shared {}
 
+    struct WorkerArg {
+        sh: Arc<Shared>,
+        idx: usize,
+    }
+
     #[inline(always)]
-    unsafe fn emit_pkt(dst: *mut u8, pkt: &RxPkt) {
+    unsafe fn emit_pkt_raw(dst: *mut u8, pkt: &RxPkt) {
         unsafe {
             let words = ptr::read(pkt as *const RxPkt as *const [u64; 8]);
             store64_gathered(dst, &words);
         }
-        dmb_oshst();
     }
 
     unsafe extern "C" fn worker_main(arg: *mut std::os::raw::c_void) -> i32 {
-        let sh = unsafe { &*(arg as *const Arc<Shared>) }.clone();
+        let wa = unsafe { &*(arg as *const WorkerArg) };
+        let sh = wa.sh.clone();
+        let idx = wa.idx;
+        let slot_sh = &sh.cores[idx];
+        let my_nc_ptr = unsafe { sh.nc_ptr.add(idx * BAR4_CORE_STRIDE) };
+
         let freq_hz = cntfrq();
         let mut fifo = FifoQ::new();
         let mut loom = LoomTree::new(freq_hz);
@@ -586,21 +629,33 @@ mod imp {
             let ep = sh.epoch.load(Ordering::Acquire);
             if ep != last_epoch {
                 last_epoch = ep;
-                sh.ready_ack.store(ep, Ordering::Release);
+                slot_sh.ready_ack.store(ep, Ordering::Release);
             }
             if !sh.active.load(Ordering::Acquire) {
                 std::hint::spin_loop();
                 continue;
             }
-            sh.in_run.store(true, Ordering::Release);
+            let n_active = sh.active_cores.load(Ordering::Relaxed) as usize;
+            if idx >= n_active {
+                std::hint::spin_loop();
+                continue;
+            }
+            slot_sh.in_run.store(true, Ordering::Release);
 
             let mode = sh.mode.load(Ordering::Relaxed);
-            let init_rl3 = sh.rl3_kpps.load(Ordering::Relaxed);
+            let init_rl3 = slot_sh.rl3_kpps.load(Ordering::Relaxed);
             let target_backlog = (sh.backlog.load(Ordering::Relaxed) as usize).clamp(16, 512);
-            let rx_base = sh.out_ptr.load(Ordering::Acquire) as *mut u8;
+            let batch_sz = (sh.batch_size.load(Ordering::Relaxed) as usize).clamp(1, 16);
+            let fast_mode = batch_sz > 1;
+            let credit_win = if fast_mode {
+                CREDIT_WIN_TENANT_MC
+            } else {
+                CREDIT_WIN_TENANT
+            };
+            let rx_base = slot_sh.out_ptr.load(Ordering::Acquire) as *mut u8;
 
             fifo.clear();
-            loom.reset(init_rl3);
+            loom.reset(init_rl3, credit_win);
 
             let mut shared_seq = 1u64;
             let mut shared_done = 0u64;
@@ -609,8 +664,9 @@ mod imp {
             let mut last_cell_seq = 0u64;
             let mut bar4_tears = 0u64;
             let mut rr_fill = T1_BULK_HI;
+            let mut pending_wc = 0usize;
+            let mut poll_cd = 0usize;
 
-            // Pre-fill background backlog for loaded modes
             if mode == MODE_FLAT_FIFO {
                 for _ in 0..target_backlog {
                     let t = rr_fill;
@@ -642,83 +698,94 @@ mod imp {
             }
 
             while sh.active.load(Ordering::Relaxed) && !sh.quit.load(Ordering::Relaxed) {
-                // Poll BAR4 MT_NORMAL_NC CreditCell from host with full-cell integrity seal
-                let cr = unsafe { load_line_nc(sh.nc_ptr) };
-                if cr[0] > last_cell_seq {
-                    if cr[0] == cr[7]
-                        && cr[6] == credit_tag(cr[0], cr[1], cr[2], cr[3], cr[4], cr[5])
-                    {
-                        last_cell_seq = cr[0];
-                        let (d0, d1) = unpack_pair(cr[1]);
-                        let (d2, d3) = unpack_pair(cr[2]);
-                        if mode == MODE_FLAT_FIFO || mode == MODE_LOOM_SHARED_BP {
-                            let sd = d0 as u64;
-                            if sd > shared_done {
-                                shared_done = sd;
+                // Poll BAR4 MT_NORMAL_NC CreditCell (every packet when batch=1, amortized when batch>1)
+                if poll_cd == 0 {
+                    poll_cd = batch_sz - 1;
+                    let cr = unsafe { load_line_nc(my_nc_ptr) };
+                    if cr[0] > last_cell_seq {
+                        if cr[0] == cr[7]
+                            && cr[6] == credit_tag(cr[0], cr[1], cr[2], cr[3], cr[4], cr[5])
+                        {
+                            last_cell_seq = cr[0];
+                            let (d0, d1) = unpack_pair(cr[1]);
+                            let (d2, d3) = unpack_pair(cr[2]);
+                            if mode == MODE_FLAT_FIFO || mode == MODE_LOOM_SHARED_BP {
+                                let sd = d0 as u64;
+                                if sd > shared_done {
+                                    shared_done = sd;
+                                }
+                            } else {
+                                let ds = [d0 as u64, d1 as u64, d2 as u64, d3 as u64];
+                                for t in 0..NUM_TENANTS {
+                                    if ds[t] > loom.tenants[t].host_done {
+                                        loom.tenants[t].host_done = ds[t];
+                                    }
+                                }
+                            }
+                            if mode == MODE_LOOM_PER_TENANT || mode == MODE_LOOM_SHARED_BP {
+                                loom.set_t3_rate(cr[5]);
+                            }
+                            if cr[3] > last_rpc_seq {
+                                last_rpc_seq = cr[3];
+                                let d = Desc {
+                                    tenant_id: T0_RPC as u16,
+                                    rpc_seq: cr[3],
+                                    rpc_tsc: cr[4],
+                                };
+                                if mode == MODE_UNLOADED {
+                                    if loom.tenants[T0_RPC].has_credit(true) {
+                                        let tseq = tenant_sent[T0_RPC] + 1;
+                                        tenant_sent[T0_RPC] = tseq;
+                                        loom.tenants[T0_RPC].prod = tseq;
+                                        let slot = ((tseq - 1) as usize) & PER_TENANT_MASK;
+                                        let tag = if fast_mode {
+                                            fast_pkt_tag(tseq, T0_RPC as u64, tseq, d.rpc_seq)
+                                        } else {
+                                            pkt_tag(
+                                                tseq,
+                                                T0_RPC as u64,
+                                                tseq,
+                                                d.rpc_seq,
+                                                d.rpc_tsc,
+                                            )
+                                        };
+                                        let pkt = RxPkt {
+                                            seq: tseq,
+                                            tenant_id: T0_RPC as u64,
+                                            tenant_seq: tseq,
+                                            rpc_seq: d.rpc_seq,
+                                            rpc_tsc: d.rpc_tsc,
+                                            flags: FLAG_HIGH_PRIO_RPC,
+                                            tag,
+                                            tail_seq: tseq,
+                                        };
+                                        let dst = unsafe { rx_base.add(slot * 64) };
+                                        unsafe { emit_pkt_raw(dst, &pkt) };
+                                        dmb_oshst();
+                                    }
+                                    poll_cd = 0;
+                                    continue;
+                                } else if mode == MODE_FLAT_FIFO {
+                                    let _ = fifo.push(d);
+                                } else {
+                                    let _ = loom.enqueue(T0_RPC, d);
+                                }
                             }
                         } else {
-                            let ds = [d0 as u64, d1 as u64, d2 as u64, d3 as u64];
-                            for t in 0..NUM_TENANTS {
-                                if ds[t] > loom.tenants[t].host_done {
-                                    loom.tenants[t].host_done = ds[t];
-                                }
-                            }
+                            bar4_tears += 1;
                         }
-                        if mode == MODE_LOOM_PER_TENANT || mode == MODE_LOOM_SHARED_BP {
-                            loom.set_t3_rate(cr[5]);
-                        }
-                        if cr[3] > last_rpc_seq {
-                            last_rpc_seq = cr[3];
-                            let d = Desc {
-                                tenant_id: T0_RPC as u16,
-                                rpc_seq: cr[3],
-                                rpc_tsc: cr[4],
-                            };
-                            if mode == MODE_UNLOADED {
-                                // Immediate echo into T0 ring
-                                if loom.tenants[T0_RPC].has_credit(true) {
-                                    let tseq = tenant_sent[T0_RPC] + 1;
-                                    tenant_sent[T0_RPC] = tseq;
-                                    loom.tenants[T0_RPC].prod = tseq;
-                                    let slot = ((tseq - 1) as usize) & PER_TENANT_MASK;
-                                    let pkt = RxPkt {
-                                        seq: tseq,
-                                        tenant_id: T0_RPC as u64,
-                                        tenant_seq: tseq,
-                                        rpc_seq: d.rpc_seq,
-                                        rpc_tsc: d.rpc_tsc,
-                                        flags: FLAG_HIGH_PRIO_RPC,
-                                        tag: pkt_tag(
-                                            tseq,
-                                            T0_RPC as u64,
-                                            tseq,
-                                            d.rpc_seq,
-                                            d.rpc_tsc,
-                                        ),
-                                        tail_seq: tseq,
-                                    };
-                                    let dst = unsafe { rx_base.add(slot * 64) };
-                                    unsafe { emit_pkt(dst, &pkt) };
-                                }
-                                continue;
-                            } else if mode == MODE_FLAT_FIFO {
-                                let _ = fifo.push(d);
-                            } else {
-                                let _ = loom.enqueue(T0_RPC, d);
-                            }
-                        }
-                    } else {
-                        bar4_tears += 1;
                     }
+                } else {
+                    poll_cd -= 1;
                 }
 
                 if mode == MODE_UNLOADED {
+                    poll_cd = 0;
                     std::hint::spin_loop();
                     continue;
                 }
 
                 if mode == MODE_FLAT_FIFO {
-                    // Replenish saturating background tenants equally into shared FIFO
                     if fifo.len() < target_backlog {
                         let t = rr_fill;
                         rr_fill = if rr_fill == T3_NOISY {
@@ -732,8 +799,12 @@ mod imp {
                             rpc_tsc: 0,
                         });
                     }
-                    // Global shared-ring backpressure
                     if shared_seq - 1 - shared_done >= CREDIT_WIN_SHARED {
+                        if pending_wc > 0 {
+                            dmb_oshst();
+                            pending_wc = 0;
+                        }
+                        poll_cd = 0;
                         std::hint::spin_loop();
                         continue;
                     }
@@ -743,6 +814,11 @@ mod imp {
                         tenant_sent[tid] = tseq;
                         let is_rpc = tid == T0_RPC;
                         let slot = ((shared_seq - 1) as usize) & SHARED_MASK;
+                        let tag = if fast_mode {
+                            fast_pkt_tag(shared_seq, tid as u64, tseq, d.rpc_seq)
+                        } else {
+                            pkt_tag(shared_seq, tid as u64, tseq, d.rpc_seq, d.rpc_tsc)
+                        };
                         let pkt = RxPkt {
                             seq: shared_seq,
                             tenant_id: tid as u64,
@@ -750,39 +826,50 @@ mod imp {
                             rpc_seq: d.rpc_seq,
                             rpc_tsc: d.rpc_tsc,
                             flags: if is_rpc { FLAG_HIGH_PRIO_RPC } else { 0 },
-                            tag: pkt_tag(shared_seq, tid as u64, tseq, d.rpc_seq, d.rpc_tsc),
+                            tag,
                             tail_seq: shared_seq,
                         };
                         let dst = unsafe { rx_base.add(slot * 64) };
-                        unsafe { emit_pkt(dst, &pkt) };
+                        unsafe { emit_pkt_raw(dst, &pkt) };
                         shared_seq += 1;
-                    }
-                } else if mode == MODE_LOOM_SHARED_BP {
-                    // Replenish per-tenant queues inside Loom tree
-                    for t in T1_BULK_HI..=T3_NOISY {
-                        if loom.tenants[t].q.len() < 64 {
-                            let _ = loom.enqueue(
-                                t,
-                                Desc {
-                                    tenant_id: t as u16,
-                                    rpc_seq: 0,
-                                    rpc_tsc: 0,
-                                },
-                            );
+                        pending_wc += 1;
+                        if is_rpc || pending_wc >= batch_sz {
+                            dmb_oshst();
+                            pending_wc = 0;
                         }
                     }
-                    // Global shared-ring backpressure (single shared PCIe/host ring -> HoL blocking!)
+                } else if mode == MODE_LOOM_SHARED_BP {
                     if shared_seq - 1 - shared_done >= CREDIT_WIN_SHARED {
+                        if pending_wc > 0 {
+                            dmb_oshst();
+                            pending_wc = 0;
+                        }
+                        poll_cd = 0;
                         std::hint::spin_loop();
                         continue;
                     }
                     if let Some(d) = loom.dequeue(false) {
                         let tid = d.tenant_id as usize;
+                        if tid != T0_RPC && loom.tenants[tid].q.len() < 64 {
+                            let _ = loom.enqueue(
+                                tid,
+                                Desc {
+                                    tenant_id: tid as u16,
+                                    rpc_seq: 0,
+                                    rpc_tsc: 0,
+                                },
+                            );
+                        }
                         let tseq = tenant_sent[tid] + 1;
                         tenant_sent[tid] = tseq;
                         loom.tenants[tid].prod = tseq;
                         let is_rpc = tid == T0_RPC;
                         let slot = ((shared_seq - 1) as usize) & SHARED_MASK;
+                        let tag = if fast_mode {
+                            fast_pkt_tag(shared_seq, tid as u64, tseq, d.rpc_seq)
+                        } else {
+                            pkt_tag(shared_seq, tid as u64, tseq, d.rpc_seq, d.rpc_tsc)
+                        };
                         let pkt = RxPkt {
                             seq: shared_seq,
                             tenant_id: tid as u64,
@@ -790,34 +877,49 @@ mod imp {
                             rpc_seq: d.rpc_seq,
                             rpc_tsc: d.rpc_tsc,
                             flags: if is_rpc { FLAG_HIGH_PRIO_RPC } else { 0 },
-                            tag: pkt_tag(shared_seq, tid as u64, tseq, d.rpc_seq, d.rpc_tsc),
+                            tag,
                             tail_seq: shared_seq,
                         };
                         let dst = unsafe { rx_base.add(slot * 64) };
-                        unsafe { emit_pkt(dst, &pkt) };
+                        unsafe { emit_pkt_raw(dst, &pkt) };
                         shared_seq += 1;
+                        pending_wc += 1;
+                        if is_rpc || pending_wc >= batch_sz {
+                            dmb_oshst();
+                            pending_wc = 0;
+                        }
+                    } else {
+                        if pending_wc > 0 {
+                            dmb_oshst();
+                            pending_wc = 0;
+                        }
+                        poll_cd = 0;
+                        std::hint::spin_loop();
                     }
                 } else {
                     // MODE_LOOM_PER_TENANT: Full Loom hierarchy + PushIO per-tenant credit backpressure
-                    for t in T1_BULK_HI..=T3_NOISY {
-                        if loom.tenants[t].q.len() < 64 {
+                    if let Some(d) = loom.dequeue(true) {
+                        let tid = d.tenant_id as usize;
+                        if tid != T0_RPC && loom.tenants[tid].q.len() < 64 {
                             let _ = loom.enqueue(
-                                t,
+                                tid,
                                 Desc {
-                                    tenant_id: t as u16,
+                                    tenant_id: tid as u16,
                                     rpc_seq: 0,
                                     rpc_tsc: 0,
                                 },
                             );
                         }
-                    }
-                    if let Some(d) = loom.dequeue(true) {
-                        let tid = d.tenant_id as usize;
                         let tseq = tenant_sent[tid] + 1;
                         tenant_sent[tid] = tseq;
                         loom.tenants[tid].prod = tseq;
                         let is_rpc = tid == T0_RPC;
                         let slot = ((tseq - 1) as usize) & PER_TENANT_MASK;
+                        let tag = if fast_mode {
+                            fast_pkt_tag(tseq, tid as u64, tseq, d.rpc_seq)
+                        } else {
+                            pkt_tag(tseq, tid as u64, tseq, d.rpc_seq, d.rpc_tsc)
+                        };
                         let pkt = RxPkt {
                             seq: tseq,
                             tenant_id: tid as u64,
@@ -825,34 +927,50 @@ mod imp {
                             rpc_seq: d.rpc_seq,
                             rpc_tsc: d.rpc_tsc,
                             flags: if is_rpc { FLAG_HIGH_PRIO_RPC } else { 0 },
-                            tag: pkt_tag(tseq, tid as u64, tseq, d.rpc_seq, d.rpc_tsc),
+                            tag,
                             tail_seq: tseq,
                         };
                         let dst = unsafe { rx_base.add(tid * TENANT_RING_BYTES + slot * 64) };
-                        unsafe { emit_pkt(dst, &pkt) };
+                        unsafe { emit_pkt_raw(dst, &pkt) };
+                        pending_wc += 1;
+                        if is_rpc || pending_wc >= batch_sz {
+                            dmb_oshst();
+                            pending_wc = 0;
+                        }
                     } else {
+                        if pending_wc > 0 {
+                            dmb_oshst();
+                            pending_wc = 0;
+                        }
+                        poll_cd = 0;
                         std::hint::spin_loop();
                     }
                 }
             }
 
-            for t in 0..NUM_TENANTS {
-                sh.sent_tenant[t].store(tenant_sent[t], Ordering::Release);
+            if pending_wc > 0 {
+                dmb_oshst();
             }
-            sh.bar4_tear_retries.store(bar4_tears, Ordering::Release);
-            sh.in_run.store(false, Ordering::Release);
+            for t in 0..NUM_TENANTS {
+                slot_sh.sent_tenant[t].store(tenant_sent[t], Ordering::Release);
+            }
+            slot_sh
+                .bar4_tear_retries
+                .store(bar4_tears, Ordering::Release);
+            slot_sh.in_run.store(false, Ordering::Release);
         }
         0
     }
 
     pub fn main() -> Result<(), Box<dyn Error>> {
         init_eal()?;
-        let lc = worker_lcore()?;
+        let lcores = collect_worker_lcores()?;
+        let n_workers = lcores.len();
         let freq_hz = cntfrq();
 
         let (fifo_ns, loom_wrr_ns, loom_full_ns) = bench_sched_ns(freq_hz);
         eprintln!(
-            "mrv346_card: cntfrq={freq_hz} Hz, micro-bench ns/pkt: fifo={fifo_ns:.2}, loom_wrr={loom_wrr_ns:.2}, loom_full={loom_full_ns:.2}"
+            "mrv346_card: workers={n_workers} (lcores={lcores:?}), cntfrq={freq_hz} Hz, micro-bench ns/pkt: fifo={fifo_ns:.2}, loom_wrr={loom_wrr_ns:.2}, loom_full={loom_full_ns:.2}"
         );
 
         let mz_name = CString::new("mrv346_bar4_slot15")?;
@@ -869,26 +987,23 @@ mod imp {
         let bar4_nc = Bar4NcMapping::open_and_map("/dev/bar4_mair", bar4_va, bar4_pa)?;
         let nc_ptr = bar4_nc.as_ptr();
         let _bar4_win = Bar4Window::claim(SLOT, bar4_pa)?;
-        let mut out_win = OutboundWindow::claim(255, 0, 1, true)?;
+
+        // Claim dedicated PEM0 outbound WC regions (255..=255-(n_workers-1)), all restored on drop
+        let mut out_wins: Vec<OutboundWindow> = Vec::with_capacity(n_workers);
+        for c in 0..n_workers {
+            out_wins.push(OutboundWindow::claim(255 - c, 0, 1, true)?);
+        }
 
         let sh = Arc::new(Shared {
             nc_ptr,
-            out_ptr: AtomicU64::new(0),
             mode: AtomicU64::new(0),
-            rl3_kpps: AtomicU64::new(0),
             backlog: AtomicU64::new(256),
+            active_cores: AtomicU64::new(1),
+            batch_size: AtomicU64::new(1),
             active: AtomicBool::new(false),
-            in_run: AtomicBool::new(false),
             quit: AtomicBool::new(false),
             epoch: AtomicU64::new(0),
-            ready_ack: AtomicU64::new(0),
-            sent_tenant: [
-                AtomicU64::new(0),
-                AtomicU64::new(0),
-                AtomicU64::new(0),
-                AtomicU64::new(0),
-            ],
-            bar4_tear_retries: AtomicU64::new(0),
+            cores: std::array::from_fn(|_| CoreSlot::new()),
         });
 
         let sh_sig = sh.clone();
@@ -897,16 +1012,18 @@ mod imp {
             sh_sig.quit.store(true, Ordering::Release);
         })?;
 
-        let arg_box = Box::new(sh.clone());
-        let rc = unsafe {
-            ffi::rte_eal_remote_launch(
-                Some(worker_main),
-                &*arg_box as *const Arc<Shared> as *mut std::os::raw::c_void,
-                lc,
-            )
-        };
-        if rc != 0 {
-            return Err(format!("remote_launch failed: {rc}").into());
+        let mut arg_boxes: Vec<Box<WorkerArg>> = Vec::with_capacity(n_workers);
+        for (idx, &lc) in lcores.iter().enumerate() {
+            let b = Box::new(WorkerArg {
+                sh: sh.clone(),
+                idx,
+            });
+            let ptr_arg = &*b as *const WorkerArg as *mut std::os::raw::c_void;
+            let rc = unsafe { ffi::rte_eal_remote_launch(Some(worker_main), ptr_arg, lc) };
+            if rc != 0 {
+                return Err(format!("remote_launch lcore {lc} failed: {rc}").into());
+            }
+            arg_boxes.push(b);
         }
 
         unsafe {
@@ -917,7 +1034,17 @@ mod imp {
         let nonce_ref: &AtomicU64 = unsafe { &*(nc_ptr.add(NONCE_OFFSET) as *const AtomicU64) };
         let listener = TcpListener::bind(("0.0.0.0", CTRL_PORT))?;
         listener.set_nonblocking(true)?;
-        eprintln!("mrv346_card: ready (bar4_pa={bar4_pa:#x}, ctrl=:{CTRL_PORT})");
+        eprintln!(
+            "mrv346_card: ready (bar4_pa={bar4_pa:#x}, workers={n_workers}, ctrl=:{CTRL_PORT})"
+        );
+
+        let wait_all_stopped = |sh: &Shared, n: usize| {
+            for c in 0..n {
+                while sh.cores[c].in_run.load(Ordering::Acquire) {
+                    thread::sleep(Duration::from_millis(1));
+                }
+            }
+        };
 
         thread::scope(|scope| -> Result<(), Box<dyn Error>> {
             let lease_srv = lease::serve(scope, lease_listener, nonce_ref)?;
@@ -937,9 +1064,10 @@ mod imp {
                                 "BENCH" => {
                                     writeln!(
                                         stream,
-                                        "BENCH {fifo_ns:.3} {loom_wrr_ns:.3} {loom_full_ns:.3}"
+                                        "BENCH {fifo_ns:.3} {loom_wrr_ns:.3} {loom_full_ns:.3} {n_workers}"
                                     )?;
                                 }
+                                // START <host_iova> <mode> <rl3_total_kpps> <backlog> [num_cores=1] [batch=1]
                                 "START" if parts.len() >= 5 => {
                                     let host_iova = u64::from_str_radix(
                                         parts[1].trim_start_matches("0x"),
@@ -947,53 +1075,99 @@ mod imp {
                                     )
                                     .unwrap_or(0);
                                     let mode: u64 = parts[2].parse().unwrap_or(0);
-                                    let rl3_kpps: u64 = parts[3].parse().unwrap_or(0);
+                                    let rl3_total_kpps: u64 = parts[3].parse().unwrap_or(0);
                                     let backlog: u64 = parts[4].parse().unwrap_or(256);
+                                    let req_cores: usize = parts
+                                        .get(5)
+                                        .and_then(|s| s.parse().ok())
+                                        .unwrap_or(1)
+                                        .clamp(1, n_workers);
+                                    let batch_sz: u64 = parts
+                                        .get(6)
+                                        .and_then(|s| s.parse().ok())
+                                        .unwrap_or(1)
+                                        .clamp(1, 16);
+
                                     sh.active.store(false, Ordering::Release);
-                                    while sh.in_run.load(Ordering::Acquire) {
-                                        thread::sleep(Duration::from_millis(1));
+                                    wait_all_stopped(&sh, n_workers);
+                                    unsafe {
+                                        ptr::write_bytes(sh.nc_ptr, 0, MAX_CORES * BAR4_CORE_STRIDE)
+                                    };
+
+                                    for c in 0..req_cores {
+                                        let slice_iova = host_iova + (c * CORE_SLICE_BYTES) as u64;
+                                        let base_2g =
+                                            slice_iova & !((OUTBOUND_REGION_BYTES as u64) - 1);
+                                        let region_off = (slice_iova
+                                            & ((OUTBOUND_REGION_BYTES as u64) - 1))
+                                            as usize;
+                                        out_wins[c].retarget_range(
+                                            base_2g,
+                                            region_off,
+                                            CORE_SLICE_BYTES,
+                                        )?;
+                                        sh.cores[c]
+                                            .out_ptr
+                                            .store(out_wins[c].as_ptr() as u64, Ordering::Release);
+                                        let rl_c = if rl3_total_kpps == 0 {
+                                            0
+                                        } else {
+                                            (rl3_total_kpps / (req_cores as u64))
+                                                + if (c as u64)
+                                                    < (rl3_total_kpps % (req_cores as u64))
+                                                {
+                                                    1
+                                                } else {
+                                                    0
+                                                }
+                                        };
+                                        sh.cores[c].rl3_kpps.store(rl_c, Ordering::Release);
                                     }
-                                    unsafe { ptr::write_bytes(sh.nc_ptr, 0, 4096) };
-                                    let base_2g = host_iova & !((OUTBOUND_REGION_BYTES as u64) - 1);
-                                    let region_off =
-                                        (host_iova & ((OUTBOUND_REGION_BYTES as u64) - 1)) as usize;
-                                    out_win.retarget_range(base_2g, region_off, HOST_MZ_BYTES)?;
-                                    sh.out_ptr.store(out_win.as_ptr() as u64, Ordering::Release);
                                     sh.mode.store(mode, Ordering::Release);
-                                    sh.rl3_kpps.store(rl3_kpps, Ordering::Release);
                                     sh.backlog.store(backlog, Ordering::Release);
+                                    sh.active_cores.store(req_cores as u64, Ordering::Release);
+                                    sh.batch_size.store(batch_sz, Ordering::Release);
+
                                     let ep = sh.epoch.fetch_add(1, Ordering::AcqRel) + 1;
-                                    while sh.ready_ack.load(Ordering::Acquire) < ep {
-                                        std::hint::spin_loop();
+                                    for c in 0..n_workers {
+                                        while sh.cores[c].ready_ack.load(Ordering::Acquire) < ep {
+                                            std::hint::spin_loop();
+                                        }
                                     }
                                     sh.active.store(true, Ordering::Release);
                                     writeln!(stream, "OK")?;
                                 }
                                 "STOP" => {
                                     sh.active.store(false, Ordering::Release);
-                                    while sh.in_run.load(Ordering::Acquire) {
-                                        thread::sleep(Duration::from_millis(1));
+                                    wait_all_stopped(&sh, n_workers);
+                                    let n_act = sh.active_cores.load(Ordering::Acquire) as usize;
+                                    for c in 0..n_act {
+                                        let _ = out_wins[c].detach();
+                                        sh.cores[c].out_ptr.store(0, Ordering::Release);
                                     }
-                                    let _ = out_win.detach();
-                                    sh.out_ptr.store(0, Ordering::Release);
-                                    writeln!(
-                                        stream,
-                                        "STATS {} {} {} {} {}",
-                                        sh.sent_tenant[0].load(Ordering::Acquire),
-                                        sh.sent_tenant[1].load(Ordering::Acquire),
-                                        sh.sent_tenant[2].load(Ordering::Acquire),
-                                        sh.sent_tenant[3].load(Ordering::Acquire),
-                                        sh.bar4_tear_retries.load(Ordering::Acquire),
-                                    )?;
+                                    // Emit per-core sent counts in one line:
+                                    // STATS <n_act> <c0_t0> <c0_t1> <c0_t2> <c0_t3> <c0_tears> ...
+                                    let mut out = format!("STATS {n_act}");
+                                    for c in 0..n_act {
+                                        out.push_str(&format!(
+                                            " {} {} {} {} {}",
+                                            sh.cores[c].sent_tenant[0].load(Ordering::Acquire),
+                                            sh.cores[c].sent_tenant[1].load(Ordering::Acquire),
+                                            sh.cores[c].sent_tenant[2].load(Ordering::Acquire),
+                                            sh.cores[c].sent_tenant[3].load(Ordering::Acquire),
+                                            sh.cores[c].bar4_tear_retries.load(Ordering::Acquire),
+                                        ));
+                                    }
+                                    writeln!(stream, "{out}")?;
                                 }
                                 "QUIT" => {
                                     sh.active.store(false, Ordering::Release);
                                     sh.quit.store(true, Ordering::Release);
-                                    while sh.in_run.load(Ordering::Acquire) {
-                                        thread::sleep(Duration::from_millis(1));
+                                    wait_all_stopped(&sh, n_workers);
+                                    for c in 0..n_workers {
+                                        let _ = out_wins[c].detach();
+                                        sh.cores[c].out_ptr.store(0, Ordering::Release);
                                     }
-                                    let _ = out_win.detach();
-                                    sh.out_ptr.store(0, Ordering::Release);
                                     writeln!(stream, "BYE")?;
                                     break;
                                 }
@@ -1014,16 +1188,20 @@ mod imp {
 
         sh.active.store(false, Ordering::Release);
         sh.quit.store(true, Ordering::Release);
-        unsafe { ffi::rte_eal_wait_lcore(lc) };
+        for &lc in &lcores {
+            unsafe { ffi::rte_eal_wait_lcore(lc) };
+        }
         unsafe {
             ptr::write_volatile(nc_ptr.add(READY_OFFSET) as *mut u64, 0);
             ptr::write_volatile(nc_ptr.add(NONCE_OFFSET) as *mut u64, 0);
         }
-        drop(arg_box);
-        drop(out_win);
+        drop(arg_boxes);
+        drop(out_wins);
         drop(_bar4_win);
         drop(bar4_nc);
-        eprintln!("mrv346_card: clean exit, BAR4 slot 15 and PEM0 regions restored.");
+        eprintln!(
+            "mrv346_card: clean exit, BAR4 slot 15 and {n_workers} PEM0 regions restored."
+        );
         Ok(())
     }
 }
