@@ -163,6 +163,15 @@ mod imp {
         Oneway,
         Closed,
     }
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+    enum EmptyBackoff {
+        None,
+        Yield,
+        Isb1,
+        Isb4,
+        Isb16,
+    }
+
 
     #[derive(Parser, Debug)]
     struct Args {
@@ -187,6 +196,9 @@ mod imp {
         /// Read ONLY the trailing 8 B word (`w7`, offset +56) per slot instead of full 64 B (`--tx-mode none`).
         #[arg(long, default_value_t = false)]
         read_8b: bool,
+        /// Backoff executed on pure-empty poll iterations (`emit.n == 0`) to throttle frontier spin-polling.
+        #[arg(long, value_enum, default_value_t = EmptyBackoff::None)]
+        empty_backoff: EmptyBackoff,
         /// Destination MAC for `ffi-baseline` (`reg`/`inplace` preserve the host-encoded wire header).
         #[arg(long)]
         dst_mac: Option<String>,
@@ -658,6 +670,7 @@ mod imp {
         dyn_max: usize,
         wb_civac: bool,
         read_8b: bool,
+        empty_backoff: EmptyBackoff,
         credit_step: u64,
         bar4_poll_ptr: *mut u8,
         hdr48_apad6: [u64; 6],
@@ -1211,6 +1224,34 @@ mod imp {
     }
 
     #[inline(always)]
+    fn do_empty_backoff(mode: EmptyBackoff) {
+        match mode {
+            EmptyBackoff::None => {}
+            EmptyBackoff::Yield => unsafe {
+                asm!("yield", options(nomem, nostack, preserves_flags));
+            },
+            EmptyBackoff::Isb1 => unsafe {
+                asm!("isb", options(nomem, nostack, preserves_flags));
+            },
+            EmptyBackoff::Isb4 => unsafe {
+                asm!(
+                    "isb", "isb", "isb", "isb",
+                    options(nomem, nostack, preserves_flags),
+                );
+            },
+            EmptyBackoff::Isb16 => unsafe {
+                asm!(
+                    "isb", "isb", "isb", "isb",
+                    "isb", "isb", "isb", "isb",
+                    "isb", "isb", "isb", "isb",
+                    "isb", "isb", "isb", "isb",
+                    options(nomem, nostack, preserves_flags),
+                );
+            },
+        }
+    }
+
+    #[inline(always)]
     fn verify_8b_w7(sh: &SharedState, wid: usize, emit: &mut CoreEmitter<'_>, w7: u64, exp_seq: u64) -> bool {
         let exp_phase = phase_bit_for_seq(exp_seq);
         if ((w7 ^ exp_phase) & SIGN_BIT) != 0 {
@@ -1223,6 +1264,14 @@ mod imp {
         };
         if (w7 & 0xFFFF) != (exp_seq >> 48) || !ok_fid {
             emit.local_corrupt += 1;
+        }
+        if sh.work_mode == WorkMode::Closed {
+            let fid16 = fid as u16;
+            emit.staged_reply[emit.n] = ReplyMeta {
+                seq: exp_seq,
+                tag: payload_tag(exp_seq, fid16, 64),
+                flow_id: fid16,
+            };
         }
         emit.n += 1;
         true
@@ -1313,6 +1362,7 @@ mod imp {
                 if (empty_sync_cnt & 63) == 0 {
                     emit.publish_stats();
                 }
+                do_empty_backoff(sh.empty_backoff);
             }
         }
     }
@@ -1749,6 +1799,7 @@ mod imp {
             dyn_max: args.dyn_max,
             wb_civac: args.wb_civac,
             read_8b: args.read_8b,
+            empty_backoff: args.empty_backoff,
             credit_step: args.credit_step,
             bar4_poll_ptr,
             hdr48_apad6,
