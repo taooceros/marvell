@@ -1,0 +1,503 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="756pt" height="288pt" viewBox="0 0 756 288" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-04T08:35:00.216323</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 288 
+L 756 288 
+L 756 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 51.832344 249.178945 
+L 379.0575 249.178945 
+L 379.0575 49.29 
+L 51.832344 49.29 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 66.706214 249.178945 
+L 102.665023 249.178945 
+L 102.665023 79.781534 
+L 66.706214 79.781534 
+z
+" clip-path="url(#p17144d9640)" style="fill: #2b6cb0"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 132.085866 249.178945 
+L 168.044674 249.178945 
+L 168.044674 249.178945 
+L 132.085866 249.178945 
+z
+" clip-path="url(#p17144d9640)" style="fill: #c53030"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 197.465518 249.178945 
+L 233.424326 249.178945 
+L 233.424326 79.781534 
+L 197.465518 79.781534 
+z
+" clip-path="url(#p17144d9640)" style="fill: #2b6cb0"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 262.845169 249.178945 
+L 298.803978 249.178945 
+L 298.803978 249.178945 
+L 262.845169 249.178945 
+z
+" clip-path="url(#p17144d9640)" style="fill: #c53030"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 328.224821 249.178945 
+L 364.183629 249.178945 
+L 364.183629 79.781534 
+L 328.224821 79.781534 
+z
+" clip-path="url(#p17144d9640)" style="fill: #2b6cb0"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 84.685619 249.178945 
+L 84.685619 49.29 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="m724feead1f" d="M 0 0 
+L 0 3.5 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m724feead1f" x="84.685619" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(60.993861 263.487783)">1. DPI DMA</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(60.517064 274.137686)">已映射 IOVA</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 150.06527 249.178945 
+L 150.06527 49.29 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m724feead1f" x="150.06527" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(126.373512 263.487783)">2. DPI DMA</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(130.421637 274.137686)">未映射 VA</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 215.444922 249.178945 
+L 215.444922 49.29 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m724feead1f" x="215.444922" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(185.836367 263.487783)">3. PEM0 Store</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(191.276367 274.137686)">已映射 IOVA</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 280.824573 249.178945 
+L 280.824573 49.29 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m724feead1f" x="280.824573" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(251.216019 263.487783)">4. PEM0 Store</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(261.180941 274.137686)">未映射 VA</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 346.204225 249.178945 
+L 346.204225 49.29 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m724feead1f" x="346.204225" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(322.512467 263.487783)">5. DPI DMA</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(324.954225 274.170889)">故障后恢复</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_11">
+      <path d="M 51.832344 249.178945 
+L 379.0575 249.178945 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b0b0b0; stroke-opacity: 0.4; stroke-width: 0.8"/>
+     </g>
+     <g id="line2d_12">
+      <defs>
+       <path id="mef34e3b832" d="M 0 0 
+L -3.5 0 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#mef34e3b832" x="51.832344" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: end" x="44.832344" y="252.977773" transform="rotate(-0 44.832344 252.977773)">0</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_13">
+      <path d="M 51.832344 215.299463 
+L 379.0575 215.299463 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b0b0b0; stroke-opacity: 0.4; stroke-width: 0.8"/>
+     </g>
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#mef34e3b832" x="51.832344" y="215.299463" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: end" x="44.832344" y="219.098291" transform="rotate(-0 44.832344 219.098291)">20</text>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_15">
+      <path d="M 51.832344 181.419981 
+L 379.0575 181.419981 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b0b0b0; stroke-opacity: 0.4; stroke-width: 0.8"/>
+     </g>
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#mef34e3b832" x="51.832344" y="181.419981" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: end" x="44.832344" y="185.218809" transform="rotate(-0 44.832344 185.218809)">40</text>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_17">
+      <path d="M 51.832344 147.540499 
+L 379.0575 147.540499 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b0b0b0; stroke-opacity: 0.4; stroke-width: 0.8"/>
+     </g>
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#mef34e3b832" x="51.832344" y="147.540499" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: end" x="44.832344" y="151.339327" transform="rotate(-0 44.832344 151.339327)">60</text>
+     </g>
+    </g>
+    <g id="ytick_5">
+     <g id="line2d_19">
+      <path d="M 51.832344 113.661016 
+L 379.0575 113.661016 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b0b0b0; stroke-opacity: 0.4; stroke-width: 0.8"/>
+     </g>
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#mef34e3b832" x="51.832344" y="113.661016" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: end" x="44.832344" y="117.459844" transform="rotate(-0 44.832344 117.459844)">80</text>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_21">
+      <path d="M 51.832344 79.781534 
+L 379.0575 79.781534 
+" clip-path="url(#p17144d9640)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b0b0b0; stroke-opacity: 0.4; stroke-width: 0.8"/>
+     </g>
+     <g id="line2d_22">
+      <g>
+       <use xlink:href="#mef34e3b832" x="51.832344" y="79.781534" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: end" x="44.832344" y="83.580362" transform="rotate(-0 44.832344 83.580362)">100</text>
+     </g>
+    </g>
+    <g id="text_12">
+     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="19.3425" y="149.234473" transform="rotate(-90 19.3425 149.234473)">主机内存写入校验通过率 (%)</text>
+    </g>
+   </g>
+   <g id="patch_8">
+    <path d="M 51.832344 249.178945 
+L 51.832344 49.29 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 51.832344 249.178945 
+L 379.0575 249.178945 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_13">
+    <text style="font-weight: 700; font-size: 9px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="84.685619" y="72.537502" transform="rotate(-0 84.685619 72.537502)">64/64</text>
+   </g>
+   <g id="text_14">
+    <text style="font-weight: 700; font-size: 9px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="150.06527" y="241.934914" transform="rotate(-0 150.06527 241.934914)">0 B</text>
+   </g>
+   <g id="text_15">
+    <text style="font-weight: 700; font-size: 9px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="215.444922" y="72.537502" transform="rotate(-0 215.444922 72.537502)">64/64</text>
+   </g>
+   <g id="text_16">
+    <text style="font-weight: 700; font-size: 9px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="280.824573" y="241.934914" transform="rotate(-0 280.824573 241.934914)">0 B</text>
+   </g>
+   <g id="text_17">
+    <text style="font-weight: 700; font-size: 9px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="346.204225" y="72.537502" transform="rotate(-0 346.204225 72.537502)">64/64</text>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 12px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="215.444922" y="43.29" transform="rotate(-0 215.444922 43.29)">主机内存写入结果（已映射 64/64 vs 未映射 0/65536 B）</text>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_10">
+    <path d="M 417.974844 249.178945 
+L 745.2 249.178945 
+L 745.2 49.29 
+L 417.974844 49.29 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 432.848714 249.178945 
+L 468.807523 249.178945 
+L 468.807523 249.178945 
+L 432.848714 249.178945 
+z
+" clip-path="url(#p2c1ef04a65)" style="fill: #718096"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 498.228366 249.178945 
+L 534.187174 249.178945 
+L 534.187174 115.919648 
+L 498.228366 115.919648 
+z
+" clip-path="url(#p2c1ef04a65)" style="fill: #c53030"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 563.608018 249.178945 
+L 599.566826 249.178945 
+L 599.566826 249.178945 
+L 563.608018 249.178945 
+z
+" clip-path="url(#p2c1ef04a65)" style="fill: #718096"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 628.987669 249.178945 
+L 664.946478 249.178945 
+L 664.946478 115.919648 
+L 628.987669 115.919648 
+z
+" clip-path="url(#p2c1ef04a65)" style="fill: #c53030"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 694.367321 249.178945 
+L 730.326129 249.178945 
+L 730.326129 249.178945 
+L 694.367321 249.178945 
+z
+" clip-path="url(#p2c1ef04a65)" style="fill: #718096"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_6">
+     <g id="line2d_23">
+      <path d="M 450.828119 249.178945 
+L 450.828119 49.29 
+" clip-path="url(#p2c1ef04a65)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_24">
+      <g>
+       <use xlink:href="#m724feead1f" x="450.828119" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_19">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(427.136361 263.487783)">1. DPI DMA</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(426.659564 274.137686)">已映射 IOVA</text>
+     </g>
+    </g>
+    <g id="xtick_7">
+     <g id="line2d_25">
+      <path d="M 516.20777 249.178945 
+L 516.20777 49.29 
+" clip-path="url(#p2c1ef04a65)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_26">
+      <g>
+       <use xlink:href="#m724feead1f" x="516.20777" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_20">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(492.516012 263.487783)">2. DPI DMA</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(496.564137 274.137686)">未映射 VA</text>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_27">
+      <path d="M 581.587422 249.178945 
+L 581.587422 49.29 
+" clip-path="url(#p2c1ef04a65)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_28">
+      <g>
+       <use xlink:href="#m724feead1f" x="581.587422" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_21">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(551.978867 263.487783)">3. PEM0 Store</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(557.418867 274.137686)">已映射 IOVA</text>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_29">
+      <path d="M 646.967073 249.178945 
+L 646.967073 49.29 
+" clip-path="url(#p2c1ef04a65)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_30">
+      <g>
+       <use xlink:href="#m724feead1f" x="646.967073" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_22">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(617.358519 263.487783)">4. PEM0 Store</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(627.323441 274.137686)">未映射 VA</text>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_31">
+      <path d="M 712.346725 249.178945 
+L 712.346725 49.29 
+" clip-path="url(#p2c1ef04a65)" style="fill: none; stroke: #b0b0b0; stroke-opacity: 0.3; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_32">
+      <g>
+       <use xlink:href="#m724feead1f" x="712.346725" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_23">
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(688.654967 263.487783)">5. DPI DMA</text>
+      <text style="font-size: 8.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'" transform="translate(691.096725 274.170889)">故障后恢复</text>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_7">
+     <g id="line2d_33">
+      <path d="M 417.974844 249.178945 
+L 745.2 249.178945 
+" clip-path="url(#p2c1ef04a65)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b0b0b0; stroke-opacity: 0.4; stroke-width: 0.8"/>
+     </g>
+     <g id="line2d_34">
+      <g>
+       <use xlink:href="#mef34e3b832" x="417.974844" y="249.178945" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_24">
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: end" x="410.974844" y="252.977773" transform="rotate(-0 410.974844 252.977773)">0</text>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_35">
+      <path d="M 417.974844 115.919648 
+L 745.2 115.919648 
+" clip-path="url(#p2c1ef04a65)" style="fill: none; stroke-dasharray: 2.96,1.28; stroke-dashoffset: 0; stroke: #b0b0b0; stroke-opacity: 0.4; stroke-width: 0.8"/>
+     </g>
+     <g id="line2d_36">
+      <g>
+       <use xlink:href="#mef34e3b832" x="417.974844" y="115.919648" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_25">
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: end" x="410.974844" y="119.718477" transform="rotate(-0 410.974844 119.718477)">1</text>
+     </g>
+    </g>
+    <g id="text_26">
+     <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="398.21" y="149.234473" transform="rotate(-90 398.21 149.234473)">dmar0 硬件故障中断增量 (IRQ 37)</text>
+    </g>
+   </g>
+   <g id="patch_16">
+    <path d="M 417.974844 249.178945 
+L 417.974844 49.29 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 417.974844 249.178945 
+L 745.2 249.178945 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_27">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="450.828119" y="238.901161" transform="rotate(-0 450.828119 238.901161)">0</text>
+   </g>
+   <g id="text_28">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="516.20777" y="105.641864" transform="rotate(-0 516.20777 105.641864)">+1</text>
+   </g>
+   <g id="text_29">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="581.587422" y="238.901161" transform="rotate(-0 581.587422 238.901161)">0</text>
+   </g>
+   <g id="text_30">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="646.967073" y="105.641864" transform="rotate(-0 646.967073 105.641864)">+1</text>
+   </g>
+   <g id="text_31">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="712.346725" y="238.901161" transform="rotate(-0 712.346725 238.901161)">0</text>
+   </g>
+   <g id="text_32">
+    <text style="font-size: 12px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="581.587422" y="43.29" transform="rotate(-0 581.587422 43.29)">Intel VT-d (dmar0, group 286) 硬件拦截中断</text>
+   </g>
+  </g>
+  <g id="text_33">
+   <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans', 'Droid Sans Fallback'; text-anchor: middle" x="378" y="14.783437" transform="rotate(-0 378 14.783437)">MRV-345: saturn (Intel VT-d sm_on) + CN106 VF0 (0000:99:02.0) IOMMU 硬件隔离实证</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p17144d9640">
+   <rect x="51.832344" y="49.29" width="327.225156" height="199.888945"/>
+  </clipPath>
+  <clipPath id="p2c1ef04a65">
+   <rect x="417.974844" y="49.29" width="327.225156" height="199.888945"/>
+  </clipPath>
+ </defs>
+</svg>

@@ -1,0 +1,14 @@
+{
+  "pci": "0000:99:02.0",
+  "iommu_unit": "dmar0",
+  "iommu_group": 286,
+  "mapped_iova": "0x1100baf000",
+  "unmapped_va": "0x7ff365c4a000",
+  "tests": [
+    {"name": "dpi_mapped_positive", "path": "DPI_DMA", "target": "mapped_iova", "count": 64, "verified_records": 64, "dmar0_irq_before": 70688, "dmar0_irq_after": 70688, "dmar0_irq_delta": 0, "card_resp": "OK submitted=64 completed=64 failed=false"},
+    {"name": "dpi_unmapped_negative", "path": "DPI_DMA", "target": "unmapped_va", "count": 16, "canary_bytes_modified": 0, "dmar0_irq_before": 70688, "dmar0_irq_after": 70689, "dmar0_irq_delta": 1, "card_resp": "OK submitted=16 completed=16 failed=false"},
+    {"name": "pem0_mapped_positive", "path": "PEM0_STORE", "target": "mapped_iova+0x2000", "count": 64, "verified_records": 64, "dmar0_irq_before": 70689, "dmar0_irq_after": 70689, "dmar0_irq_delta": 0, "card_resp": "OK stored=64"},
+    {"name": "pem0_unmapped_negative", "path": "PEM0_STORE", "target": "unmapped_va", "count": 16, "canary_bytes_modified": 0, "dmar0_irq_before": 70689, "dmar0_irq_after": 70690, "dmar0_irq_delta": 1, "card_resp": "OK stored=16"},
+    {"name": "dpi_recovery_positive", "path": "DPI_DMA", "target": "mapped_iova+0x4000", "count": 64, "verified_records": 64, "dmar0_irq_before": 70690, "dmar0_irq_after": 70690, "dmar0_irq_delta": 0, "card_resp": "OK submitted=64 completed=64 failed=false"}
+  ]
+}

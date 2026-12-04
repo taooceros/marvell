@@ -1,0 +1,13 @@
+[package]
+name = "mrv345"
+description = "MRV-345: Empirical proof of Intel VT-d IOMMU enforcement on PushIO DMA and PEM0 paths"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+dpdk.workspace = true
+testbed.workspace = true
+clap.workspace = true
+ctrlc.workspace = true
+libc.workspace = true
