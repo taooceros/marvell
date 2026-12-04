@@ -103,6 +103,15 @@ mod imp {
         exp: String,
         #[arg(long, default_value_t = 0)]
         rep: usize,
+        /// Optional producer pause injected during measurement window (ms after SNAP0; 0 = disabled).
+        #[arg(long, default_value_t = 0)]
+        pause_at_ms: u64,
+        /// Duration of injected producer pause in microseconds (busy-wait on RDTSC).
+        #[arg(long, default_value_t = 50)]
+        pause_us: u64,
+        /// Optional time-series bucket interval in ms (`0` = disabled).
+        #[arg(long, default_value_t = 0)]
+        trace_ms: u64,
     }
 
     fn pin_cpu(cpu: usize) {
@@ -416,6 +425,13 @@ mod imp {
         let mut hpmu0 = pmu.snap().map_err(|e| -> Box<dyn Error> { e.into() })?;
         let mut done_m0 = 0u64;
         let mut sent_m0 = 0u64;
+        let mut pause_done = args.pause_at_ms == 0;
+        let pause_at = Duration::from_millis(args.pause_at_ms);
+        let pause_ticks = (tsc_hz * args.pause_us as f64 / 1e6) as u64;
+        let mut trace_pts: Vec<(u64, f64)> = Vec::new();
+        let mut trace_last_t = Instant::now();
+        let mut trace_last_done = 0u64;
+        let trace_iv = Duration::from_millis(args.trace_ms.max(1));
         if args.count > 0 {
             let _ = rpc_cmd(&args.rpc, "SNAP0")?;
             hpmu0 = pmu.snap().map_err(|e| -> Box<dyn Error> { e.into() })?;
@@ -439,9 +455,25 @@ mod imp {
                     sent_m0 = sent_total;
                     lats.clear();
                     measured = true;
+                    trace_last_t = t_m0;
+                    trace_last_done = done_total;
                 }
                 if measured && now.duration_since(t_m0) >= dur {
                     break;
+                }
+                if measured && !pause_done && now.duration_since(t_m0) >= pause_at {
+                    let pt0 = rdtsc();
+                    while rdtsc().wrapping_sub(pt0) < pause_ticks {
+                        std::hint::spin_loop();
+                    }
+                    pause_done = true;
+                }
+                if measured && args.trace_ms > 0 && now.duration_since(trace_last_t) >= trace_iv {
+                    let bdt = now.duration_since(trace_last_t).as_secs_f64().max(1e-9);
+                    let bd = done_total.saturating_sub(trace_last_done);
+                    trace_pts.push((now.duration_since(t_m0).as_millis() as u64, bd as f64 / bdt / 1e6));
+                    trace_last_t = now;
+                    trace_last_done = done_total;
                 }
             }
 
@@ -632,8 +664,18 @@ mod imp {
         let p99 = pct_ns(&lats, 0.99, tsc_hz);
         let p999 = pct_ns(&lats, 0.999, tsc_hz);
 
+        let trace_json = if args.trace_ms > 0 {
+            let inner = trace_pts
+                .iter()
+                .map(|(ms, r)| format!("[{ms},{r:.3}]"))
+                .collect::<Vec<_>>()
+                .join(",");
+            format!(",\"trace\":[{inner}]")
+        } else {
+            String::new()
+        };
         println!(
-            "MRV272_RESULT {{\"exp\":\"{}\",\"rep\":{},\"topo\":\"{}\",\"work_mode\":\"{}\",\"card_cores\":{},\"msg_bytes\":64,\"window\":{},\"flows\":{},\"pace_mpps\":{:.2},\"dt_s\":{dt_s:.6},\"sent_win\":{sent_win},\"done_win\":{done_win},\"mpps\":{mpps:.3},\"gbps\":{gbps:.3},\"p50_ns\":{p50:.1},\"p99_ns\":{p99:.1},\"p999_ns\":{p999:.1},\"lat_samples\":{},\"lost\":{lost},\"bad\":{bad},\"torn\":{torn},\"ooo\":{ooo},\"minor_pf\":{minor_pf},\"major_pf\":{major_pf},\"host_min_pct\":{host_min_pct:.3},\"host_pmu\":{hpmu_json},\"card\":{card_snap}}}",
+            "MRV272_RESULT {{\"exp\":\"{}\",\"rep\":{},\"topo\":\"{}\",\"work_mode\":\"{}\",\"card_cores\":{},\"msg_bytes\":64,\"window\":{},\"flows\":{},\"pace_mpps\":{:.2},\"dt_s\":{dt_s:.6},\"sent_win\":{sent_win},\"done_win\":{done_win},\"mpps\":{mpps:.3},\"gbps\":{gbps:.3},\"p50_ns\":{p50:.1},\"p99_ns\":{p99:.1},\"p999_ns\":{p999:.1},\"lat_samples\":{},\"lost\":{lost},\"bad\":{bad},\"torn\":{torn},\"ooo\":{ooo},\"minor_pf\":{minor_pf},\"major_pf\":{major_pf},\"host_min_pct\":{host_min_pct:.3},\"host_pmu\":{hpmu_json},\"card\":{card_snap}{trace_json}}}",
             args.exp,
             args.rep,
             args.topo.as_str(),
